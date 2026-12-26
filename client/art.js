@@ -15,17 +15,38 @@ const ICON = {
   vault: () => '', plain: () => '',
 };
 const EDGE = d => { const a = d * Math.PI / 3; return [86.6 * Math.cos(a), 86.6 * Math.sin(a)]; };
-export function room(r, wet) {
+/** busy lifts the picture so a thief standing in the room does not hide it. */
+export function room(r, wet, busy) {
   const f = FLOOR[r.kind] ?? '#e2d3bd', lines = r.doors.map(d => { const [x, y] = EDGE(d); return `M0 0L${x.toFixed(1)} ${y.toFixed(1)}`; }).join('');
-  return `<polygon points="${hex(97)}" fill="#5d5357" stroke="#352e33" stroke-width="5"/><path d="${lines}" stroke="#352e33" stroke-width="50"/><circle r="56" fill="#352e33"/><path d="${lines}" stroke="${f}" stroke-width="40"/><circle r="51" fill="${f}"/><path d="M-34 18l14 6M20-36l12 8M-12-40l-10 6" stroke="#0002" stroke-width="4" stroke-linecap="round"/>${ICON[r.kind]?.(r) ?? ''}${wet ? `<polygon points="${hex(97)}" fill="#1689a0" opacity=".62"/><path d="M-60-30q15-14 30 0t30 0t30 0M-62 34q15-14 30 0t30 0t30 0" stroke="#dffaf6" stroke-width="5" fill="none" opacity=".7"/>` : ''}`;
+  const icon = ICON[r.kind]?.(r) ?? '';
+  return `<polygon points="${hex(97)}" fill="#5d5357" stroke="#352e33" stroke-width="5"/><path d="M-38-60l12 7M34-64l-9 9M66 14l-12 5M-70-8l10 8M-26 72l10-9M40 58l-12-6" stroke="#0003" stroke-width="5" stroke-linecap="round"/><path d="${lines}" stroke="#352e33" stroke-width="50"/><circle r="56" fill="#352e33"/><path d="${lines}" stroke="${f}" stroke-width="40"/><circle r="51" fill="${f}"/><path d="M-34 18l14 6M20-36l12 8M-12-40l-10 6" stroke="#0002" stroke-width="4" stroke-linecap="round"/>${busy ? `<g transform="translate(0 -20) scale(.9)">${icon}</g>` : icon}${wet ? `<polygon points="${hex(97)}" fill="#1689a0" opacity=".62"/><path d="M-60-30q15-14 30 0t30 0t30 0M-62 34q15-14 30 0t30 0t30 0" stroke="#dffaf6" stroke-width="5" fill="none" opacity=".7"/>` : ''}`;
 }
+/** Small one-colour signs for cards, badges and the scoreboard, on a 24 by 24 grid. */
+const SIGN = {
+  step: '<path d="M7 3h6v9l6 3q2 1 2 4H7Z" fill="currentColor"/><path d="M6 21.5h15" stroke="currentColor" stroke-width="2"/>',
+  noise: '<path d="M4 9v6M9 6v12M14 3v18M19 8v8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+  pearl: '<circle cx="12" cy="12" r="8.5" fill="currentColor"/><path d="M8 11q.5-3 3.5-3.5" stroke="#0007" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+  hush: '<path d="M3 12q3-4 6 0t6 0t6 0" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M7 18.5h10M7 5.5h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>',
+  air: '<circle cx="9" cy="14.5" r="6" stroke="currentColor" stroke-width="2.6" fill="none"/><circle cx="17.5" cy="6.5" r="3.2" fill="currentColor"/>',
+  trick: '<path d="M4 20L20 4M13 4h7v7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="8" r="2.5" fill="currentColor"/>',
+  deck: '<rect x="4" y="6" width="10" height="14" rx="2" fill="currentColor" opacity=".55"/><rect x="10" y="3" width="10" height="14" rx="2" fill="currentColor"/>',
+  relic: '<path d="M2.5 9.5L7.5 3h9l5 6.5L12 22Z" fill="currentColor"/><path d="M2.5 9.5h19" stroke="#0006" stroke-width="1.5"/>',
+};
+export const sign = (k, attr = 'class="sign"') => `<svg viewBox="0 0 24 24" aria-hidden="true" ${attr}>${SIGN[k]}</svg>`;
 export const thief = (c, relic) => `<g class="bob"><ellipse cy="26" rx="20" ry="7" fill="#0006"/><path d="M-20 24Q-22-4-9-18Q0-36 9-18Q22-4 20 24Z" fill="${c}" stroke="#16201f" stroke-width="5" stroke-linejoin="round"/><ellipse cy="-9" rx="9" ry="10" fill="#16201f"/><circle cx="-3.5" cy="-9" r="2.4" fill="#fff"/><circle cx="4" cy="-9" r="2.4" fill="#fff"/>${relic ? `<g transform="translate(20 6) scale(.55)">${gem()}</g>` : ''}</g>`;
 // The Listener: a pale spiral shell on thin legs, with one long feeler. No eyes.
 export const listener = () => `<g class="bob"><path d="M-30 14L-46 38M-14 22L-20 44M14 22L22 44M30 12L48 36M-34 2L-54 14M34 0L56 10" stroke="#2a1b30" stroke-width="6" stroke-linecap="round"/><circle r="34" fill="#f4eef0" stroke="#2a1b30" stroke-width="6"/><path d="M0 0c6-6 14 2 8 10s-24 4-22-10S6-24 20-12s8 34-12 36" fill="none" stroke="#a07893" stroke-width="6" stroke-linecap="round"/><path d="M-20-28Q-34-56-14-62" fill="none" stroke="#2a1b30" stroke-width="5" stroke-linecap="round"/><circle cx="-13" cy="-62" r="6" fill="#ff7fc4"/></g>`;
 export function scene() {
-  const arch = (x, y, w, h, c) => `<path d="M${x} ${y + h}V${y + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${y + h}h${-w * .22}V${y + w / 2}a${w * .28} ${w * .28} 0 0 0 ${-w * .56} 0V${y + h}Z" fill="${c}"/>`;
-  return `<rect width="400" height="230" fill="#17636b"/><circle cx="200" cy="60" r="120" fill="#23818a"/><circle cx="200" cy="60" r="70" fill="#3aa2a5"/>${arch(10, 60, 70, 170, '#125059')}${arch(320, 50, 76, 180, '#125059')}${arch(86, 34, 92, 196, '#0f434b')}${arch(222, 34, 92, 196, '#0f434b')}
-  <path d="M150 230V168H250V230Z" fill="#e2d3bd"/><path d="M142 158H258V172H142Z" fill="#f6ead6"/><g transform="translate(200 122) scale(1.15)">${gem()}</g>
-  <g transform="translate(112 178) scale(1.25)">${thief(COLORS[0])}</g><g transform="translate(288 178) scale(1.25)">${thief(COLORS[2])}</g><g transform="translate(200 38) scale(.62) rotate(180)">${listener()}</g>
-  <path d="M0 206q12-10 25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0t25 0V230H0Z" fill="#1689a0" opacity=".85"/>`;
+  // Drawn well past the 400 by 230 frame, so any window shape is filled.
+  const arch = (x, y, w, c) => `<path d="M${x} 500V${y + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V500h${-w * .22}V${y + w / 2}a${w * .28} ${w * .28} 0 0 0 ${-w * .56} 0V500Z" fill="${c}"/>`;
+  const wave = (y, c, o, cls) => `<path class="${cls}" d="M-700 ${y}${'q12.5-9 25 0t25 0'.repeat(36)}V900H-700Z" fill="${c}" opacity="${o}"/>`;
+  return `<rect x="-700" y="-600" width="1800" height="1500" fill="#17636b"/><circle cx="200" cy="92" r="150" fill="#1d737c"/><circle cx="200" cy="92" r="108" fill="#23818a"/><circle cx="200" cy="92" r="64" fill="#3aa2a5"/>
+  ${[-230, -110, 10, 314, 434, 554].map(x => arch(x, 64, 76, '#125059')).join('')}${[-190, -60, 86, 222, 368, 500].map(x => arch(x, 38, 92, '#0f434b')).join('')}
+  <path d="M-700-600H1100V8H470L462 20H396L388 6H262L252 16H146L136 4H26L16 18H-64L-74 8H-700Z" fill="#0b3138"/><path d="M-300-22H700M-300-52H700M-300-82H700M40-22V2M118-22V2M330-22V4M160-52V-22M238-52V-22M80-52V-22M306-52V-22M120-82V-52M200-82V-52M280-82V-52" stroke="#124049" stroke-width="2.5"/><path d="M-700 8H-74M26 4H136M262 6H388M470 8H1100" stroke="#1b5963" stroke-width="3"/>
+  <path d="M60 4q-6 20 2 34M66 4q4 12 0 22M330 6q6 22-2 40M322 6q-4 10 0 20M-150 8q-6 20 2 40M560 8q6 22-2 36" stroke="#3b7a55" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <g transform="translate(200 43) scale(.72) rotate(180)">${listener()}</g>
+  <path d="M158 500V176H242V500Z" fill="#c9b99f"/><path d="M158 176H242V188H158Z" fill="#0002"/><path d="M146 162H254V178H146Z" fill="#f6ead6"/><path d="M172 200l14 6M222 196l-8 12" stroke="#0003" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="200" cy="130" r="40" fill="#ff7fc4" opacity=".16"/><g transform="translate(200 131) scale(1.15)">${gem()}</g>
+  <g transform="translate(112 178) scale(1.25)">${thief(COLORS[0])}</g><g transform="translate(288 178) scale(1.25)">${thief(COLORS[2])}</g>
+  ${wave(204, '#1689a0', .8, 'wave')}${wave(222, '#126f84', .8, 'wave back')}${wave(252, '#0f5868', .85, 'wave')}${wave(300, '#0d4652', .9, 'wave back')}`;
 }
