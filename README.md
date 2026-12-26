@@ -10,7 +10,7 @@ It is an original game. Its rules, code, words and pictures were made from scrat
 - **Your turn:** play cards for steps, pearls and quiet. Spend steps to move and pearls to buy better cards from the Market.
 - **New rooms:** walking into the dark opens a room, and you choose which way it faces. That is slower and noisier than using a room that is already open.
 - **The Listener** hunts by sound. After every round it moves towards the noisiest thief, and it takes air from anyone it catches.
-- **The water** rises from the outer rooms inwards, and faster once someone escapes. Ending your turn in a flooded room costs air.
+- **The water** rises from the outer rooms inwards, and starts sooner once someone escapes. Ending your turn in a flooded room costs air.
 - **Getting out:** carry one relic back to the Landing, where you started. Run out of air and you lose the relic and half your pearls.
 
 The "How to play" button in the game has the exact numbers.

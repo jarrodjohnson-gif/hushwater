@@ -154,3 +154,17 @@ test('60 bot races finish, with cards accounted for and nothing negative', () =>
     assert.ok(s.players.every(p => p.score));
   }
 });
+
+test('the first escape gives a warning, then the water rises at its usual pace', async () => {
+  const { WATER_EVERY, WATER_WARNING, RADIUS: R, waterIn } = await import('../src/engine.js');
+  let s = two(4); s.round = 5; s.players[0].relic = { value: 13 }; s.listener = null; s.players[1].air = 7;
+  s = act(s, 0, { type: 'leave' }).state; assert.equal(waterIn(s), WATER_WARNING);
+  const rose = []; let water = s.water; assert.equal(water, R + 1);
+  while (!s.over && s.round < 13) { const said = waterIn(s), was = s.round; s = act(s, 1, { type: 'end' }).state; if (s.water < water) { assert.equal(said, 1); rose.push(s.round); water = s.water; } assert.ok(s.round > was || s.over); }
+  assert.deepEqual(rose.slice(0, 3), [5 + WATER_WARNING, 5 + WATER_WARNING + WATER_EVERY, 5 + WATER_WARNING + 2 * WATER_EVERY]);
+});
+test('a late first escape does not hold the water back', async () => {
+  const { WATER_START, sinks } = await import('../src/engine.js');
+  const s = two(4); s.round = WATER_START - 1; s.players[0].relic = { value: 13 };
+  assert.equal(sinks(act(s, 0, { type: 'leave' }).state), WATER_START);
+});

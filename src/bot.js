@@ -1,6 +1,6 @@
 // Bots see only what a person in that seat sees (viewFor), and use the same actions.
 import { CARDS, CONDITIONS } from './cards.js';
-import { CATCH, DIRS, DROWN, HAND, HOME, MAX_AIR, RACE, RADIUS, WATER_EVERY, dist, key, met, passage, price, ring, step, canTake, waterIn } from './engine.js';
+import { CATCH, DIRS, DROWN, HAND, HOME, MAX_AIR, RACE, RADIUS, WATER_EVERY, WATER_WARNING, dist, key, met, passage, price, ring, step, canTake, waterIn } from './engine.js';
 
 // How a bot likes to play. loot: how much it values chests. roam: how gladly it opens new rooms.
 // hurry: what a step is worth to it. fear: how much it minds noise. deep: how much it prefers a richer relic. shop: how freely it buys.
@@ -57,10 +57,10 @@ function pace(p) {
 /** Rounds from now until a ring floods, allowing for a rival who is about to escape. */
 function floods(s, r) {
   if (r >= s.water) return 0;
-  const steps = s.water - 1 - r, plain = waterIn(s) + steps * (s.out ? 1 : WATER_EVERY);
+  const steps = s.water - 1 - r, plain = waterIn(s) + steps * WATER_EVERY;
   if (s.out) return plain;
   let soon = 99; for (const o of s.players) if (o.seat !== s.me && o.relic && o.status === 'in') soon = Math.min(soon, Math.ceil(ring(o.at) * 1.3 / 3) + 1);
-  return Math.min(plain, soon + steps);
+  return Math.min(plain, soon + WATER_WARNING + steps * WATER_EVERY);
 }
 /** Air lost to the water on the way home, if you start back after spending `spend` more steps. */
 function drownOnWay(s, p, far, spend, home, speed) {

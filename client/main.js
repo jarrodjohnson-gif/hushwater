@@ -1,4 +1,4 @@
-import { newGame, act, viewFor, passage, ring, price, parse, HOME, RADIUS, MAX_AIR, WATER_START, CATCH, waterIn } from './src/engine.js';
+import { newGame, act, viewFor, passage, ring, price, parse, HOME, RADIUS, MAX_AIR, WATER_START, CATCH, WATER_WARNING, WATER_EVERY, waterIn, sinks } from './src/engine.js';
 import * as engine from './src/engine.js';
 import { botAct } from './src/bot.js';
 import { CARDS, cardLines } from './src/cards.js';
@@ -69,8 +69,8 @@ function draw() {
   $('thieves').className = 'n' + v.players.length;
   $('thieves').innerHTML = v.players.map(t => `<div class="thief${t.seat === v.turn && !v.over ? ' on' : ''}${t.status !== 'in' ? ' gone' : ''}" style="--c:${COLORS[t.seat]}"><strong><span>${esc(t.name)}</span>${t.relic && t.status === 'in' ? stat('relic', t.relic.value, 'relic', 'relic') : ''}</strong>${t.status === 'escaped' ? `<p>Got out ${t.relic ? stat('relic', t.relic.value, 'relic', 'relic') : ''}</p>` : t.status === 'lost' ? '<p>Lost below</p>' : `<div class="air" role="img" aria-label="Air ${t.air} of ${MAX_AIR}">${Array.from({ length: MAX_AIR }, (_, i) => `<i${i < t.air ? ' class="full"' : ''}></i>`).join('')}</div><p>${stat('noise', t.noise, 'noise')}${stat('pearl', t.pearls, t.pearls === 1 ? 'pearl' : 'pearls')}${t.quiet ? stat('hush', t.quiet, 'quiet') : ''}</p>`}</div>`).join('');
   const reach = drawRuin(p, my), left = waterIn(v);
-  $('tide').innerHTML = `<b>Round ${v.round}</b> ${v.water <= 0 ? 'The ruin is under water' : v.out ? 'Water rises every round' : left === 1 ? 'Water rises after this round' : `Water rises in ${left} rounds`}`;
-  $('tide').classList.toggle('soon', !!v.out || left <= 2);
+  $('tide').innerHTML = `<b>Round ${v.round}</b> ${v.water <= 0 ? 'The ruin is under water' : left === 1 ? 'Water rises after this round' : `Water rises in ${left} rounds`}`;
+  $('tide').classList.toggle('soon', left <= 2);
   $('zoom').textContent = whole ? 'Closer' : 'Whole ruin';
   drawNews(p, my);
 
@@ -185,7 +185,7 @@ function line(e) {
     case 'relic': return `${who} took a relic worth ${e.value}! The Listener speeds up.`;
     case 'hurt': return e.why === 'water' ? `${who} swallowed water: ${e.n} air lost` : `The Listener caught ${you ? 'you' : who}: ${e.n} air lost`;
     case 'lost': return `${who} ran out of air`;
-    case 'escaped': return `${who} got out! The ruin is collapsing.`;
+    case 'escaped': return `${who} got out!${e.place === 1 && v.round < sinks(v) ? ` The water starts rising in ${many(waterIn(v), 'round')}.` : ''}`;
     case 'hunt': return `The Listener is hunting ${you ? 'you' : who}`;
     case 'cavein': return 'Part of the ruin has caved in';
     case 'dare': return `${who} met a dare: ${CARDS[e.card]?.name ?? 'a card'}`;
@@ -321,6 +321,8 @@ const run = seasonRun({ page: $('menu'), row: $('seasonmenu'), screen: $('season
 $('scene').innerHTML = scene();
 document.querySelector('[data-catch]').textContent = CATCH;
 document.querySelector('[data-start-water]').textContent = WATER_START;
+document.querySelector('[data-warning]').textContent = WATER_WARNING;
+document.querySelector('[data-every]').textContent = WATER_EVERY;
 offerResume();
 if (ONLINE) {
   $('online').hidden = false; $('nick').value = store.get('hushwater-name') ?? '';

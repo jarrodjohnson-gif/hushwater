@@ -266,6 +266,8 @@ const ACTIONS = {
     if (p.at !== HOME) return 'You can only leave from the Landing';
     if (!p.relic) return 'You need a relic before you leave';
     p.status = 'escaped'; p.place = ++s.out;
+    // The first one out sets the ruin sinking early, after a fair warning.
+    if (s.out === 1) s.sinks = Math.min(WATER_START, s.round + WATER_WARNING);
     say(s, 'escaped', { seat: p.seat, place: p.place });
     return ACTIONS.end(s, p);
   },
@@ -329,7 +331,7 @@ function advance(s) {
       s.turn = 0;
       listen(s);
       s.round++;
-      if (s.water > 0 && (s.out > 0 || (s.round >= WATER_START && (s.round - WATER_START) % WATER_EVERY === 0))) { s.water--; say(s, 'water', { ring: s.water }); }
+      if (s.water > 0 && s.round >= sinks(s) && (s.round - sinks(s)) % WATER_EVERY === 0) { s.water--; say(s, 'water', { ring: s.water }); }
       // Once the Landing itself has flooded, each round hurts more, so no race can go on for ever.
       else if (s.water === 0) s.under = (s.under ?? 0) + 1;
       if (!inRuin(s).length) return finish(s);
@@ -338,11 +340,13 @@ function advance(s) {
   const p = s.players[s.turn];
   for (const id of p.stays) useCard(s, p, id);
 }
-export const WATER_START = 12, WATER_EVERY = 2, WAKES = 2, DROWN = 2;
+export const WATER_START = 12, WATER_EVERY = 2, WATER_WARNING = 3, WAKES = 2, DROWN = 2;
 /** Points for being the first, second, third and fourth thief out. */
-export const RACE = [17, 9, 3, 0];
+export const RACE = [20, 10, 3, 0];
 /** Rounds until the water next rises. */
-export const waterIn = s => s.out > 0 ? 1 : s.round < WATER_START ? WATER_START - s.round : WATER_EVERY - ((s.round - WATER_START) % WATER_EVERY);
+export const waterIn = s => s.round < sinks(s) ? sinks(s) - s.round : WATER_EVERY - ((s.round - sinks(s)) % WATER_EVERY);
+/** The round the water starts to rise in. */
+export const sinks = s => s.sinks ?? WATER_START;
 
 export function scoreOf(p) {
   const all = [...p.deck, ...p.hand, ...p.discard, ...p.played, ...p.stays];
