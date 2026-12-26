@@ -2,6 +2,7 @@ import { newGame, act, viewFor, passage, ring, price, parse, HOME, RADIUS, MAX_A
 import * as engine from './src/engine.js';
 import { botAct } from './src/bot.js';
 import { CARDS, cardLines } from './src/cards.js';
+import { seasonRun } from './season.js';
 import { COLORS, hex, room, thief, listener, gem, scene, sign } from './art.js';
 
 const $ = id => document.getElementById(id);
@@ -33,12 +34,12 @@ function tellHost(m) {
 // Bots pause longest after the things worth noticing.
 const PAUSE = { play: 170, relic: 1300, escaped: 1300, lost: 1300, hurt: 1100, buy: 750, dare: 1000, grab: 900, cavein: 1000, found: 700, move: 520 };
 function show() {
-  v = viewFor(game, 0); store.set('hushwater-race', game.over ? null : game); clearTimeout(timer);
+  v = viewFor(game, 0); if (game.season) run.keep(game); else store.set('hushwater-race-2', game.over ? null : game); clearTimeout(timer);
   if (mine()) hurry = false;
   draw();
   if (!game.over && game.turn !== 0) timer = setTimeout(() => {
     const at = game.turn, r = act(game, at, botAct(viewFor(game, at)));
-    game = r.state ?? act(game, at, { type: 'end' }).state; show();
+    game = r.state ?? act(game, at, game.pending ? { type: 'turn', option: 0 } : { type: 'end' }).state; show();
   }, hurry ? 30 : v.players[0].status === 'in' ? PAUSE[v.log.at(-1)?.type] ?? 600 : 180);
 }
 function begin(state) {
@@ -54,7 +55,7 @@ function leave() {
   clearTimeout(timer); clearTimeout(ending); ending = 0; const old = ws; ws = null; old?.close(); keepSeat(null);
   game = v = table = null;
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
-  $('game').hidden = true; $('menu').hidden = false; $('lobby').hidden = true; $('solo').hidden = false; $('online').hidden = !ONLINE; offerResume();
+  $('game').hidden = true; $('menu').hidden = false; $('lobby').hidden = true; $('solo').hidden = false; $('online').hidden = !ONLINE; offerResume(); run.refresh();
 }
 
 // ---- drawing
@@ -134,7 +135,7 @@ function drawRuin(p, my) {
   const busy = k => v.players.some(t => t.status === 'in' && t.at === k), wet = k => ring(k) >= v.water;
   for (const [k, r] of Object.entries(v.rooms)) o += `<g transform="${tr(k)}">${room(r, wet(k), busy(k))}</g>`;
   if (v.pending) { const opts = v.pending.options; turned %= opts.length; o += `<g transform="${tr(v.pending.at)}"${my && !tiny ? ' class="can" data-spin' : ''}>${room({ ...v.pending, doors: opts[my ? turned : 0] })}<polygon class="spot" points="${hex(92)}" fill="none" stroke="#ff7fc4" stroke-width="10"/></g>`; }
-  for (const r of Object.values(v.relics)) o += `<g transform="${tr(r.at)}">${v.rooms[r.at] ? '' : '<circle r="56" fill="#ff7fc4" opacity=".2"/>'}<g transform="translate(0 ${busy(r.at) ? -30 : -8})">${gem(r.value)}</g></g>`;
+  for (const r of Object.values(v.relics)) o += `<g transform="${tr(r.at)}">${v.rooms[r.at] ? '' : '<circle r="56" fill="#ff7fc4" opacity=".2"/>'}<g transform="translate(0 ${busy(r.at) ? -30 : -8})">${gem(r.value)}${r.under?.length ? `<text x="34" y="-14" font-family="Rakkas,serif" font-size="30" fill="#fff" stroke="#3b0d28" stroke-width="6" paint-order="stroke">+${r.under.length}</text>` : ''}</g></g>`;
   let marks = '', reach = 0;
   if (my && !v.pending) for (let d = 0; d < 6; d++) {
     const w = passage(v, p.at, d, p.slip); if (!w || w.cost > p.steps) continue;
@@ -234,7 +235,7 @@ function announce(my) { // big words over the ruin for the moments nobody should
 function finish() {
   ending = 0; if (!v?.over) return;
   const list = [...v.players].sort((a, b) => b.score.total - a.score.total || (a.place ?? 9) - (b.place ?? 9)), w = v.players[v.winner], me = v.players[v.me];
-  const again = game || table?.host ? '<button class="go hot" data-again>Race again</button>' : '<span>Waiting for the host to start another race.</span>';
+  const again = game?.season ? '<button class="go hot" data-season>To the Dry Room</button>' : game || table?.host ? '<button class="go hot" data-again>Race again</button>' : '<span>Waiting for the host to start another race.</span>';
   $('end').innerHTML = `<svg viewBox="-46 -42 92 78" aria-hidden="true">${thief(COLORS[w.seat], w.status === 'escaped')}</svg><h2>${w.seat === v.me ? 'You won' : `${esc(w.name)} won`}</h2><p>${me.status === 'escaped' ? `You got out${me.place === 1 ? ' first' : ''} with ${many(me.score.total, 'point')}.` : `You never made it out, but kept ${many(me.score.total, 'point')}.`}</p>
   <table><tr><th>Thief</th><th>Relic</th><th>Pearls</th><th>Cards</th><th>Exit</th><th>Total</th></tr>${list.map(t => `<tr${t.seat === v.me ? ' class="me"' : ''}><td><i style="--c:${COLORS[t.seat]}"></i>${esc(t.name)}</td><td>${t.score.relic}</td><td>${t.score.pearls}</td><td>${t.score.cards}</td><td>${t.score.race}</td><td><b>${t.score.total}</b></td></tr>`).join('')}</table><div class="row">${again}<button class="go" data-menu>Menu</button></div>`;
   if (!$('end').open) $('end').showModal();
@@ -249,7 +250,7 @@ async function playAll() { // draws can add cards, so keep going until the hand 
 const first = h => { const i = h.findIndex(id => CARDS[id].next); return i >= 0 ? i : 0; };
 document.addEventListener('click', e => {
   if (e.target.closest('#board.tiny')) { whole = false; return draw(); }
-  const t = e.target.closest('[data-bots],[data-help],[data-close],[data-do],[data-play],[data-buy],[data-dir],[data-spin],[data-keep],[data-all],[data-shop],[data-hurry],[data-results],[data-again],[data-menu],[data-start],[data-back]');
+  const t = e.target.closest('[data-bots],[data-help],[data-close],[data-do],[data-play],[data-buy],[data-dir],[data-spin],[data-keep],[data-all],[data-shop],[data-hurry],[data-results],[data-again],[data-menu],[data-start],[data-back],[data-season]');
   if (!e.target.closest('#shop,[data-shop]')) $('shop').classList.remove('open');
   if (!t) return;
   const d = t.dataset; $('call').innerHTML = '';
@@ -257,6 +258,7 @@ document.addEventListener('click', e => {
   else if ('help' in d) $('help').showModal();
   else if ('close' in d) t.closest('dialog').close();
   else if ('again' in d) game ? race(v.players.length - 1) : tellHost({ t: 'start' });
+  else if ('season' in d) { leave(); run.open(); }
   else if ('menu' in d) leave();
   else if ('start' in d) tellHost({ t: 'start' });
   else if ('back' in d) { $('moved').close(); if (seat) connect({ t: 'rejoin', ...seat }); }
@@ -311,10 +313,11 @@ function lobby() {
   $('lobby').innerHTML = `<span>Table code</span><strong>${esc(table.code)}</strong><p>Friends open this page and type the code to join.</p><ul>${table.seats.map((n, i) => `<li><i style="--c:${COLORS[i]}"></i>${esc(n)}</li>`).join('')}</ul>${table.host ? (table.seats.length < 2 ? '<p>If nobody joins, you will race a bot.</p>' : '') : '<p>Waiting for the host to start.</p>'}<div class="row">${table.host ? '<button type="button" class="go hot" data-start>Start the race</button>' : ''}<button type="button" class="plain" data-menu>Leave table</button></div>`;
 }
 function offerResume() {
-  let saved = store.get('hushwater-race');
+  let saved = store.get('hushwater-race-2');
   try { if (saved && (saved.over || !viewFor(saved, 0).players[0].hand)) saved = null; } catch { saved = null; } // from an older version
   $('resume').hidden = !saved; $('resume').onclick = () => begin(saved);
 }
+const run = seasonRun({ page: $('menu'), row: $('seasonmenu'), screen: $('season'), begin, toMenu: leave });
 $('scene').innerHTML = scene();
 document.querySelector('[data-catch]').textContent = CATCH;
 document.querySelector('[data-start-water]').textContent = WATER_START;

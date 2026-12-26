@@ -1,9 +1,10 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hushwater</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-32 -32 64 64'%3E%3Cpath d='M-24-8L-12-26H12L24-8L0 26Z' fill='%23ff7fc4' stroke='%237c1f55' stroke-width='5'/%3E%3C/svg%3E">
-<meta name="claude:search" content="Hushwater is a playable deck-building race game. Two to four thieves explore a sinking ruin room by room, grab a relic and get out before the water and a noise-hunting creature reach them. Dark teal water, pale stone hex rooms, cards along the bottom. Play against bots in the browser.">
+<meta name="claude:search" content="Hushwater is a playable deck-building race game. Two to four thieves explore a sinking ruin room by room, grab a relic and get out before the water and a noise-hunting creature reach them. Dark teal water, pale stone hex rooms, cards along the bottom. Play single races or five-race seasons against bots in the browser.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Rakkas&display=swap">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./season.css">
 </head><body>
 <main id="menu">
   <svg id="scene" viewBox="75 2 250 236" aria-hidden="true"></svg>
@@ -13,6 +14,7 @@
     <button id="resume" class="go" hidden>Continue your race</button>
     <div class="row" id="solo"><span>Race against</span>
       <button class="go" data-bots="1">1 bot</button><button class="go" data-bots="2">2 bots</button><button class="go" data-bots="3">3 bots</button></div>
+    <div class="row" id="seasonmenu"></div>
     <form id="online" hidden>
       <h2>Race friends</h2>
       <div class="row"><label for="nick">Your name</label><input id="nick" maxlength="14" autocomplete="nickname"></div>
@@ -22,6 +24,7 @@
     <button class="plain" data-help>How to play</button>
   </div>
 </main>
+<main id="season" hidden></main>
 <div id="game" hidden>
   <header id="thieves"></header>
   <section id="ruin"><svg id="board" role="group" aria-label="The ruin"><g id="rooms"></g><g id="pawns"></g><g id="marks"></g></svg>
@@ -35,8 +38,11 @@
   <p><b>On your turn</b> play cards from your hand for steps, pearls and quiet. Tap a glowing room to move there: the number is its cost in steps, and the pink number is the noise it makes. Spend pearls in the Market to add better cards to your deck.</p>
   <p><b>New rooms</b> appear when you walk into the dark. You choose which way they face. Opening one costs an extra step and makes 1 noise. Squeezing through a wall costs an extra step and makes 2.</p>
   <p><b>The Listener</b> moves at the end of every round toward the noisiest thief. If it reaches you, you lose <span data-catch></span> air. It gets faster each time someone takes a relic.</p>
-  <p><b>The water</b> starts rising from the outer rooms in round <span data-start-water></span>, or as soon as one thief escapes. End your turn in a flooded room and you lose 2 air.</p>
+  <p><b>The water</b> starts rising from the outer rooms in round <span data-start-water></span>, or as soon as one thief escapes. End your turn in a flooded room and you lose 2 air. Once the Landing floods, every round hurts more.</p>
+  <p><b>Some Market cards never join your deck.</b> "Use now" cards work the moment you buy them. Dares are free if you meet their condition right now, one a turn. Crew cards do more if you already played another crew card this turn.</p>
+  <p><b>Jitters</b> cards turn up in your deck when the Listener catches you. They make 1 noise even if you don't play them. Your noise stops at 8: any more brings down a doorway nearby, though you can still squeeze through.</p>
   <p><b>Get out</b> by carrying one relic back to the Landing. Run out of air and you drop the relic, lose half your pearls and miss the bonus.</p>
+  <p><b>A season</b> is five races against the same bots. Between races you spend drips in the Dry Room to change your starting deck.</p>
   <button class="go" data-close>Got it</button></dialog>
 <dialog id="rest"><h2>Taking a breath</h2><p id="restnote"></p>
   <div class="stack"><button class="go hot" data-close>Keep playing</button><button class="go" data-help>How to play</button><button class="go" data-menu>Leave the race</button></div></dialog>

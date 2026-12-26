@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, act, viewFor, passage, HOME, RADIUS, ring, step } from '../src/engine.js';
-import { botAct } from '../src/bot.js';
+import { newGame, act, viewFor, passage, canTake, price, scoreOf, HOME, RADIUS, NOISE_CAP, RACE, ring, step } from '../src/engine.js';
+import { botAct, STYLES } from '../src/bot.js';
 import { CARDS, MARKET, cardLines } from '../src/cards.js';
 const two = seed => newGame({ seed, players: [{ name: 'A' }, { name: 'B' }] });
 const hand = (s, seat, ...ids) => { s.players[seat].hand = ids; return s; };
 
-test('40 market cards, unique ids, every one readable', () => {
-  assert.equal(MARKET.length, 40); assert.equal(new Set(MARKET.map(c => c.id)).size, 40);
+test('the Market has 52 to 56 cards, with unique ids and names, every one readable', () => {
+  assert.ok(MARKET.length >= 52 && MARKET.length <= 56); for (const k of ['id', 'name']) assert.equal(new Set(Object.values(CARDS).map(c => c[k])).size, Object.keys(CARDS).length);
   for (const c of MARKET) assert.ok(cardLines(c.id).length, c.id);
 });
 test('same seed, same race; act never changes its input', () => {
@@ -47,6 +47,101 @@ test('drowning drops the relic where you were', () => {
 test('leaving needs a relic and ends your race', () => {
   const s = two(4); assert.ok(act(s, 0, { type: 'leave' }).error); s.players[0].relic = { value: 12 };
   const t = act(s, 0, { type: 'leave' }).state; assert.equal(t.players[0].status, 'escaped'); assert.equal(t.turn, 1);
+});
+const ok = (s, seat, a) => { const r = act(s, seat, a); assert.ok(!r.error, r.error); return r.state; };
+const types = s => s.log.map(e => e.type);
+const halls = (s, ...ks) => { for (const k of ks) s.rooms[k] = { doors: [0, 1, 2, 3, 4, 5], kind: 'plain' }; return s; };
+
+test('only whole numbers in range are accepted as choices', () => {
+  const s = two(1), odd = [-1, 1.5, '0', '1', 'length', '__proto__', null, undefined, NaN, Infinity, [0], {}, true, 99];
+  s.players[0].steps = 9; s.players[0].pearls = 50;
+  for (const x of odd) for (const a of [{ type: 'play', i: x }, { type: 'move', dir: x }, { type: 'buy', i: x }]) assert.ok(act(s, 0, a).error, JSON.stringify([a, String(x)]));
+  let t = s; for (let d = 0; d < 6 && !t.pending; d++) t = ok(s, 0, { type: 'move', dir: d });
+  assert.ok(t.pending); for (const x of odd) assert.ok(act(t, 0, { type: 'turn', option: x }).error, String(x));
+});
+test('relics dropped in one room are all kept, best on top', () => {
+  let s = two(4); s.relics = { [HOME]: { value: 13, at: HOME } }; s.water = 0;
+  s.players[0].air = 2; s.players[0].relic = { value: 17 }; s.players[1].relic = { value: 15 };
+  s = ok(s, 0, { type: 'end' }); assert.deepEqual(s.relics[HOME], { value: 17, at: HOME, under: [13] });
+  s.players[1].relic = null; s = ok(s, 1, { type: 'take' });
+  assert.equal(s.players[1].relic.value, 17); assert.deepEqual(s.relics[HOME], { value: 13, at: HOME });
+});
+test('pushing the Listener makes its walk longer, never shorter', () => {
+  const s = hand(halls(two(4), '1,0', '2,0', '3,0', '4,0'), 0, 'saltline', 'saltline'); s.listener = '2,0';
+  let t = ok(s, 0, { type: 'play', i: 0 }); assert.equal(t.listener, '4,0');
+  // The end of a long loop: its only neighbour is farther off on the map, but nearer on foot.
+  t = hand(halls(two(4), '0,1', '0,2', '-1,3', '-2,3', '-3,3', '-3,2', '-3,1', '-2,0'), 0, 'saltline'); t.listener = '-2,0';
+  assert.equal(ok(t, 0, { type: 'play', i: 0 }).listener, '-2,0');
+});
+test('the Listener stays asleep while there is nowhere to wake but someone\'s room', () => {
+  let s = two(4); for (let i = 0; i < 6; i++) { s.players[s.turn].noise = 5; s = ok(s, s.turn, { type: 'end' }); }
+  assert.equal(s.listener, null); assert.ok(s.players.every(p => p.air === 7));
+});
+test('Do It Again with a card that stays, and with one that works once', () => {
+  let s = hand(two(4), 0, 'secondlegs', 'floorboards'); s.players[0].next = 1; s.players[0].pearls = 0;
+  s = ok(s, 0, { type: 'play', i: 0 }); assert.equal(s.players[0].steps, 2); assert.deepEqual(s.players[0].stays, ['secondlegs']);
+  s.players[0].next = 1; s = ok(s, 0, { type: 'play', i: 0 }); assert.equal(s.players[0].pearls, 2 * CARDS.floorboards.pearl);
+  assert.ok(!JSON.stringify(s.players[0]).includes('floorboards')); assert.equal(s.players[0].stays.length, 1);
+});
+test('a thief lost to the Listener never gets the turn', () => {
+  let s = halls(newGame({ seed: 4, players: [{ name: 'A' }, { name: 'B' }, { name: 'C' }] }), '1,0'); s.round = 3; s.turn = 2; s.listener = '1,0';
+  Object.assign(s.players[0], { air: 1, noise: 6, relic: { value: 13 } });
+  s = ok(s, 2, { type: 'end' }); assert.equal(s.players[0].status, 'lost'); assert.equal(s.turn, 1); assert.equal(s.relics[HOME].value, 13);
+  assert.ok(!types(s).includes('jitters'));
+});
+test('grabs work at once and never join the deck', () => {
+  let s = two(4); s.row[0] = 'lunch'; Object.assign(s.players[0], { air: 3, pearls: 5 });
+  s = ok(s, 0, { type: 'buy', i: 0 }); assert.equal(s.players[0].air, 3 + CARDS.lunch.air); assert.equal(s.players[0].pearls, 5 - CARDS.lunch.cost);
+  assert.ok(!s.players[0].discard.includes('lunch')); assert.equal(s.row.length, 5); assert.equal(s.log.at(-1).type, 'grab');
+  s.row[0] = 'lunch'; s.players[0].pearls = 0; assert.equal(canTake(s, s.players[0], 'lunch'), false); assert.ok(act(s, 0, { type: 'buy', i: 0 }).error);
+});
+test('dares are free, need their condition, and come one a turn', () => {
+  let s = two(4); s.row = ['shoutname', 'nothingtolose', 'touchbottom', 'waveatit', 'lastdive']; const p = s.players[0]; p.pearls = 1;
+  for (const id of s.row) { assert.equal(price(s, p, id), 0); assert.equal(canTake(s, p, id), false, id); }
+  p.noise = 6; const v = viewFor(s, 0); assert.equal(canTake(v, v.players[0], 'shoutname'), true);
+  let t = ok(s, 0, { type: 'buy', i: 0 }); assert.equal(t.players[0].pearls, 1 + CARDS.shoutname.pearl); assert.equal(t.log.at(-1).type, 'dare');
+  t.players[0].pearls = 0; assert.equal(canTake(t, t.players[0], 'nothingtolose'), false); // already dared
+  t = ok(ok(t, 0, { type: 'end' }), 1, { type: 'end' }); t.players[0].pearls = 0; assert.equal(canTake(t, t.players[0], 'nothingtolose'), true);
+  p.pearls = 1; p.at = '4,0'; assert.equal(canTake(s, p, 'touchbottom'), true); s.listener = '4,1'; assert.equal(canTake(s, p, 'waveatit'), true);
+  s.water = 4; assert.equal(canTake(s, p, 'lastdive'), true);
+});
+test('crew cards do more after another crew card, but not on their own', () => {
+  let s = hand(two(4), 0, 'auntie', 'bigwen'); s.players[0].pearls = 0;
+  s = ok(s, 0, { type: 'play', i: 0 }); assert.equal(s.players[0].steps, CARDS.auntie.step);
+  s = ok(s, 0, { type: 'play', i: 0 }); assert.equal(s.players[0].pearls, CARDS.bigwen.pearl + CARDS.bigwen.mates.pearl);
+  s = ok(s, 0, { type: 'end' }); assert.equal(s.players[0].crew, 0);
+  s = hand(two(4), 0, 'auntie'); s.players[0].next = 1; assert.equal(ok(s, 0, { type: 'play', i: 0 }).players[0].steps, 2 * CARDS.auntie.step);
+});
+test('being caught costs air and gives Jitters, which go off even if you sit on them', () => {
+  let s = halls(two(4), '1,0', '2,0', '3,0'); s.round = 3; s.turn = 1; s.listener = '1,0'; s.players[0].noise = 5;
+  s = ok(s, 1, { type: 'end' }); const p = s.players[0]; assert.equal(p.air, 5); assert.deepEqual(p.discard, ['jitters']); assert.ok(types(s).includes('jitters'));
+  hand(s, 0, 'jitters', 'steadyhands'); p.noise = 0;
+  assert.equal(ok(s, 0, { type: 'end' }).players[0].noise, 1);
+  const t = ok(s, 0, { type: 'play', i: 1 }); assert.ok(!t.players[0].hand.includes('jitters')); assert.ok(!t.players[0].played.includes('jitters'));
+});
+test('noise past the cap shuts a doorway nearby, and never traps anyone', () => {
+  let s = hand(halls(two(4), '1,0', '2,0', '1,1'), 0, ...Array(12).fill('panic')); s.players[0].at = '1,0';
+  let falls = 0;
+  while (s.players[0].hand.length) { s = ok(s, 0, { type: 'play', i: 0 }); assert.ok(s.players[0].noise <= NOISE_CAP); if (s.log.at(-1).type === 'cavein') { falls++; const e = s.log.at(-1); assert.equal(e.seat, 0); assert.ok(s.rooms[e.at] && !s.rooms[e.at].doors.includes(e.side)); } }
+  assert.ok(falls >= 6); assert.equal(s.rooms[HOME].doors.length, 6);
+  for (const k of Object.keys(s.rooms)) for (let d = 0; d < 6; d++) assert.ok(passage(s, k, d, 0).cost <= 3);
+});
+test('a race ends even if someone can always hold their breath', () => {
+  let s = two(4), n = 0; for (const p of s.players) { p.deck = Array(10).fill('airbladder'); p.hand = []; }
+  while (!s.over) { assert.ok(++n < 2000); const p = s.players[s.turn]; s = ok(s, s.turn, p.hand.length ? { type: 'play', i: 0 } : { type: 'end' }); }
+  assert.ok(s.players.every(p => p.status === 'lost'));
+});
+test('scoring: the lost keep half their pearls and their cards, but no relic or race points', () => {
+  const p = { status: 'escaped', place: 1, relic: { value: 15 }, pearls: 7, deck: ['goldtooth'], hand: ['wade'], discard: [], played: [], stays: ['siltsieve'] };
+  const cards = CARDS.goldtooth.glory + CARDS.siltsieve.glory;
+  assert.deepEqual(scoreOf(p), { relic: 15, pearls: 7, cards, race: RACE[0], total: 22 + cards + RACE[0] });
+  assert.deepEqual(scoreOf({ ...p, status: 'lost', relic: null, place: null }), { relic: 0, pearls: 3, cards, race: 0, total: 3 + cards });
+});
+test('every style of bot finishes races without a refused action, from the view alone', () => {
+  for (const style of Object.keys(STYLES)) for (let g = 0; g < 8; g++) {
+    let s = newGame({ seed: g * 977 + 3, players: Array.from({ length: 2 + g % 3 }, () => ({ name: 'B' })) });
+    while (!s.over) { const v = viewFor(s, s.turn), was = JSON.stringify(v), a = botAct(v, style); assert.equal(JSON.stringify(v), was); s = ok(s, s.turn, a); }
+  }
 });
 test('60 bot races finish, with cards accounted for and nothing negative', () => {
   for (let g = 0; g < 60; g++) {

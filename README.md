@@ -70,7 +70,7 @@ Good to know:
 
 ## Not built yet
 
-- Progression between races: every race starts fresh.
+- Seasons for online tables: seasons are only for races against bots so far.
 - Sound and music.
 - Saved online tables: restarting the host ends them. A race against bots is remembered by your browser.
 - Accounts, friend lists, rankings and matchmaking: you join by code only.
