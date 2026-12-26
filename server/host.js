@@ -9,97 +9,210 @@ import { botAct } from '../src/bot.js';
 import { CARDS } from '../src/cards.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const FILES = { '/': 'client/index.html', '/style.css': 'client/style.css', '/main.js': 'client/main.js', '/art.js': 'client/art.js', '/src/engine.js': 'src/engine.js', '/src/bot.js': 'src/bot.js', '/src/cards.js': 'src/cards.js' };
 const TYPE = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', BOTS = ['Mags', 'Old Finch', 'Pipkin'];
+export const TAKEN_OVER = 4001; // close code: this seat is now open somewhere else, so do not reconnect
 
-export function createHost({ botMs = 450, awayMs = 45000, idleMs = 60 * 60000, maxTables = 200 } = {}) {
+// Only plain files directly inside client/ and src/ are served.
+function fileFor(url) {
+  const path = url.split('?')[0]; if (path === '/') return 'client/index.html';
+  const m = /^\/(src\/)?([\w-]+\.(?:js|css|html))$/.exec(path);
+  return m && (m[1] ?? 'client/') + m[2];
+}
+// A browser always says which site a socket was opened from. Only our own page may open one.
+function sameSite(req) {
+  const from = req.headers.origin; if (from === undefined) return true; // not a browser
+  try { return new URL(from).host === String(req.headers.host).toLowerCase(); } catch { return false; }
+}
+const text = x => typeof x === 'string' ? x : '';
+const nameOf = x => [...text(x).replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, 14).join('') || 'Thief';
+// Actions reach the rules as a type plus whole numbers, never anything stranger.
+const clean = a => ({ ...Object.fromEntries(Object.entries(a ?? {}).filter(([, n]) => Number.isSafeInteger(n) && n >= 0)), type: text(a?.type) });
+
+/**
+ * All times are in milliseconds.
+ * botMs    pause between bot moves             awayMs   how long a race waits for someone who dropped
+ * turnMs   longest turn while others wait      graceMs  how long a dropped person keeps a lobby seat, or the host role
+ * lobbyMs / idleMs   how long an empty lobby / an empty race is kept
+ * staleMs  how long a table with no messages is kept, even with people connected
+ * burst / perSecond  messages one connection may send
+ */
+export function createHost({ botMs = 450, awayMs = 45000, turnMs = 5 * 60000, graceMs = 60000, lobbyMs = 15 * 60000, idleMs = 60 * 60000,
+  staleMs = 6 * 3600000, beatMs = 20000, maxTables = 200, maxSockets = 1000, burst = 60, perSecond = 20 } = {}) {
   const tables = new Map();
   const server = http.createServer(async (req, res) => {
-    const f = FILES[req.url.split('?')[0]];
-    if (!f) { res.writeHead(404).end('Not found'); return; }
-    let body = await readFile(root + f);
-    if (f.endsWith('.html')) body = String(body).replace('<html ', '<html data-online ');
-    res.writeHead(200, { 'content-type': TYPE[f.split('.').pop()] + '; charset=utf-8', 'cache-control': 'no-cache' }).end(body);
+    const f = fileFor(req.url);
+    try {
+      if (!f || (req.method !== 'GET' && req.method !== 'HEAD')) throw 0;
+      let body = await readFile(root + f);
+      if (f.endsWith('.html')) body = String(body).replace('<html', '<html data-online');
+      res.writeHead(200, { 'content-type': TYPE[f.split('.').pop()] + '; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }).end(body);
+    } catch { res.writeHead(404).end('Not found'); }
   });
-  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
-  const tell = (ws, m) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
-  const lobby = t => t.seats.forEach((s, i) => tell(s.ws, { t: 'lobby', code: t.code, token: s.token, seats: t.seats.map(x => x.name), host: i === 0 }));
-  const views = t => t.seats.forEach((s, i) => tell(s.ws, { t: 'view', view: viewFor(t.game, i) }));
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048, verifyClient: ({ req }) => sameSite(req) && wss.clients.size < maxSockets });
 
-  function go(t) { // send everyone their view, then let a bot, or a bot standing in for someone away, move
-    views(t); clearTimeout(t.timer);
-    if (t.game.over) return;
-    const seat = t.game.turn, s = t.seats[seat];
-    const wait = !s || s.away ? botMs : s.ws ? 0 : awayMs;
-    if (wait) t.timer = setTimeout(() => {
-      if (s && !s.ws) s.away = true;
-      const r = act(t.game, seat, botAct(viewFor(t.game, seat)));
-      t.game = r.state ?? act(t.game, seat, { type: 'end' }).state; go(t);
-    }, wait);
+  const tell = (ws, m) => { if (ws?.readyState !== 1) return; if (ws.bufferedAmount > 1e6) ws.terminate(); else ws.send(JSON.stringify(m)); };
+  const lobby = t => t.seats.forEach(s => tell(s.ws, { t: 'lobby', code: t.code, token: s.token, seats: t.seats.map(x => x.name), host: s === t.host }));
+  const anyone = t => t.seats.some(s => s.ws);
+  /** Time left of the `ms` allowed to someone who dropped (none if they chose to leave). It only starts once somebody is there to wait for them. */
+  const patience = (t, s, ms) => s.quit ? 0 : Math.max(s.goneAt, t.wokeAt) + ms - Date.now();
+  const gone = (t, s) => !s.ws && patience(t, s, graceMs) <= 0;
+
+  function drop(t, msg) { // close a table for good
+    clearTimeout(t.timer); clearTimeout(t.grace); tables.delete(t.code);
+    for (const { ws } of t.seats) if (ws) { ws.table = ws.seat = null; tell(ws, { t: 'err', gone: true, msg }); ws.close(1000); }
   }
-  function sit(t, ws, s) { s.ws?.close(); s.ws = ws; s.away = false; ws.table = t; ws.seat = s; }
+  function guard(t, f) { // a race that breaks closes its own table, never the host
+    try { f(); } catch (e) { console.error(e); drop(t, 'Something went wrong, so this table has closed.'); }
+  }
+  function later(t, slot, ms, f) { clearTimeout(t[slot]); t[slot] = setTimeout(() => guard(t, f), ms); }
 
+  // Send everyone their view, then decide who moves next and how long to wait for them.
+  // The turn clock runs only while someone else is waiting. Acting or reconnecting never winds it back.
+  function go(t) {
+    clearTimeout(t.timer);
+    const g = t.game, s = t.seats[g.turn], now = Date.now(), key = `${g.round}:${g.turn}`;
+    if (t.key !== key) Object.assign(t, { key, used: 0, late: false }); else if (t.watched) t.used += now - t.mark;
+    t.mark = now; t.watched = t.seats.some(x => x !== s && x.ws);
+    let wait = s ? Infinity : 0;
+    if (s && t.watched) { // someone who slept through a whole turn gets a short one until they act again
+      wait = (s.idle ? Math.min(awayMs, turnMs) : turnMs) - t.used;
+      if (wait <= 0) t.late = s.idle = true;
+    }
+    if (s && !s.ws) wait = Math.min(wait, patience(t, s, awayMs));
+    const bot = t.late || wait <= 0;
+    t.seats.forEach((x, i) => tell(x.ws, { t: 'view', view: viewFor(g, i), left: g.over || bot || wait === Infinity ? null : wait }));
+    if (g.over || !anyone(t)) return; // an empty table waits for someone to come back
+    if (bot) later(t, 'timer', botMs, () => botMove(t)); else if (wait < Infinity) later(t, 'timer', wait + 1, () => go(t));
+  }
+  function botMove(t) {
+    const seat = t.game.turn;
+    for (const pick of [() => botAct(viewFor(t.game, seat)), () => ({ type: 'end' }), () => ({ type: 'turn', option: 0 })]) {
+      let r; try { r = act(t.game, seat, pick()); } catch (e) { r = { error: e }; }
+      if (r.state) { t.game = r.state; return go(t); }
+      console.error('A bot move failed:', r.error);
+    }
+    throw new Error('No bot move worked');
+  }
+  // Free lobby seats, and pass on the host role, once someone has been gone too long.
+  function tidy(t) {
+    if (!anyone(t)) return;
+    const n = t.seats.length, host = t.host;
+    if (!t.game) t.seats = t.seats.filter(s => !gone(t, s));
+    if (gone(t, host)) t.host = t.seats.find(s => s.ws);
+    if (t.seats.length !== n || t.host !== host) lobby(t);
+    const waits = t.seats.filter(s => !s.ws).map(s => patience(t, s, graceMs)).filter(ms => ms > 0);
+    if (waits.length) later(t, 'grace', Math.min(...waits) + 1, () => tidy(t));
+  }
+  function sit(t, ws, s) {
+    if (!anyone(t)) t.wokeAt = Date.now();
+    const old = s.ws; s.ws = ws; s.quit = false; ws.table = t; ws.seat = s; t.seen = Date.now();
+    if (old) { old.table = old.seat = null; old.close(TAKEN_OVER, 'Opened somewhere else'); }
+    lobby(t); tidy(t); if (t.game) go(t);
+  }
+  function leave(ws, code) {
+    const t = ws.table, s = ws.seat; if (!t) return;
+    ws.table = ws.seat = s.ws = null; s.goneAt = t.seen = Date.now();
+    s.quit = code === 1005 || code === 1000; // the page hung up on purpose; a reload or lost signal gives other codes
+    if (t.seats.every(x => x.quit)) return drop(t);
+    guard(t, () => { tidy(t); if (t.game && !t.game.over) go(t); });
+  }
+
+  const SEATED = 'You are already at a table.', NO_RACE = 'There is no race yet.', LATE = 'Time ran out, so a bot is finishing this turn.';
   const ON = {
     host(ws, m) {
+      if (ws.table) return SEATED;
       if (tables.size >= maxTables) return 'The host is full. Try again later.';
       let code; do code = Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (tables.has(code));
-      const t = { code, seats: [], game: null, timer: 0, seen: Date.now() }; tables.set(code, t);
-      return ON.join(ws, { ...m, code });
+      tables.set(code, { code, seats: [], host: null, game: null, seen: Date.now(), wokeAt: 0 });
+      return ON.join(ws, { name: m.name, code });
     },
     join(ws, m) {
-      if (ws.table) return 'You are already at a table.';
-      const t = tables.get(String(m.code ?? '').toUpperCase());
+      if (ws.table) return SEATED;
+      const t = tables.get(text(m.code).trim().toUpperCase());
       if (!t) return 'There is no table with that code.';
       if (t.game) return 'That race has already started.';
       if (t.seats.length >= 4) return 'That table is full.';
-      const s = { name: String(m.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Thief', token: randomBytes(16).toString('hex') };
-      t.seats.push(s); sit(t, ws, s); lobby(t);
+      const s = { name: nameOf(m.name), token: randomBytes(16).toString('hex'), ws: null, goneAt: 0, quit: false, idle: false };
+      t.seats.push(s); t.host ??= s; sit(t, ws, s);
     },
     rejoin(ws, m) {
-      const t = tables.get(String(m.code ?? '')), s = t?.seats.find(s => s.token === m.token);
-      if (!s) { tell(ws, { t: 'err', gone: true, msg: 'That table has closed.' }); return; }
-      sit(t, ws, s); lobby(t); if (t.game) go(t);
+      const t = tables.get(text(m.code)), s = t?.seats.find(s => s.token === m.token);
+      if (ws.table && ws.seat !== s) return SEATED;
+      if (!s) { tell(ws, { t: 'err', gone: true, msg: 'That table has closed, or your seat was given up.' }); return; }
+      if (s.ws !== ws) sit(t, ws, s);
     },
     start(ws) {
-      const t = ws.table; if (!t || t.seats[0] !== ws.seat) return 'Only the host can start.';
+      const t = ws.table; if (!t || t.host !== ws.seat) return 'Only the host can start.';
       if (t.game && !t.game.over) return 'The race is already on.';
+      if (t.game) t.seats = t.seats.filter(s => !gone(t, s)); // a rematch leaves out anyone who went home
       const players = t.seats.map(s => ({ name: s.name })); if (players.length < 2) players.push({ name: BOTS[0], bot: true });
-      t.game = newGame({ players, seed: randomInt(2 ** 31) }); go(t);
+      for (const s of t.seats) s.idle = false;
+      t.game = newGame({ players, seed: randomInt(2 ** 31) }); t.key = null; lobby(t); go(t);
     },
     act(ws, m) {
-      const t = ws.table; if (!t?.game) return 'There is no race yet.';
-      const r = act(t.game, t.seats.indexOf(ws.seat), m.action); if (r.error) return r.error;
-      t.game = r.state; go(t);
+      const t = ws.table, i = t?.seats.indexOf(ws.seat); if (!t?.game) return NO_RACE;
+      if (t.late && t.game.turn === i) return LATE;
+      const r = act(t.game, i, clean(m.action)); if (r.error) return r.error;
+      t.game = r.state; ws.seat.idle = false; go(t);
     },
     all(ws) {
-      const t = ws.table, i = t?.seats.indexOf(ws.seat); if (!t?.game) return 'There is no race yet.';
-      for (let k = 0; k < 60 && t.game.turn === i && !t.game.over && t.game.players[i].hand.length; k++) {
-        const h = t.game.players[i].hand, d = h.findIndex(id => CARDS[id].next), r = act(t.game, i, { type: 'play', i: Math.max(0, d) });
-        if (r.error) return r.error; t.game = r.state;
+      const t = ws.table, i = t?.seats.indexOf(ws.seat); if (!t?.game) return NO_RACE;
+      if (t.late && t.game.turn === i) return LATE;
+      let g = t.game, error;
+      for (let k = 0; k < 60 && (!k || g.players[i].hand.length); k++) {
+        const d = g.players[i].hand.findIndex(id => CARDS[id].next), r = act(g, i, { type: 'play', i: Math.max(0, d) });
+        if (r.error) { error = r.error; break; } g = r.state;
       }
-      go(t);
+      if (g === t.game) return error;
+      t.game = g; ws.seat.idle = false; go(t);
     },
   };
+
   wss.on('connection', ws => {
-    ws.alive = true; ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => {});
+    ws.alive = true; ws.since = Date.now(); let allowance = burst, last = Date.now(), refused = 0;
+    ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => {}); ws.on('close', code => leave(ws, code));
     ws.on('message', raw => {
-      let m; try { m = JSON.parse(raw); } catch { return; }
-      if (!m || !Object.hasOwn(ON, m.t)) return;
-      if (ws.table) ws.table.seen = Date.now();
-      try { const err = ON[m.t](ws, m); if (typeof err === 'string') tell(ws, { t: 'err', msg: err }); }
-      catch (e) { console.error(e); tell(ws, { t: 'err', msg: 'That didn\'t work.' }); }
+      if (ws.readyState !== 1) return;
+      const now = Date.now(); allowance = Math.min(burst, allowance + (now - last) / 1000 * perSecond); last = now;
+      if (allowance < 1) { // say so once, then hang up on anyone who keeps flooding
+        if (!refused++) tell(ws, { t: 'err', msg: 'Slow down a little.' });
+        if (refused > burst * 2) ws.close(1008, 'Too many messages'); return;
+      }
+      allowance--; if (allowance > burst / 2) refused = 0;
+      try {
+        const m = JSON.parse(raw); if (typeof m?.t !== 'string' || !Object.hasOwn(ON, m.t)) return;
+        if (ws.table) ws.table.seen = now;
+        const err = ON[m.t](ws, m); if (err) tell(ws, { t: 'err', msg: err });
+      } catch (e) { if (e instanceof SyntaxError) return; console.error(e); tell(ws, { t: 'err', msg: 'That didn\'t work.' }); }
     });
-    ws.on('close', () => { const t = ws.table, s = ws.seat; if (!s || s.ws !== ws) return; s.ws = null; if (t.game && !t.game.over) go(t); });
   });
+
   const beat = setInterval(() => {
-    for (const ws of wss.clients) { if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); } }
-    for (const [c, t] of tables) if (t.seats.every(s => !s.ws) && Date.now() - t.seen > idleMs) { clearTimeout(t.timer); tables.delete(c); }
-  }, 20000);
-  server.on('close', () => { clearInterval(beat); for (const t of tables.values()) clearTimeout(t.timer); });
-  return { server, wss, tables };
+    const now = Date.now();
+    for (const ws of wss.clients) {
+      if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); }
+      if (ws.table) ws.since = now; else if (now - ws.since > 60000) ws.close(1000, 'Not at a table');
+    }
+    for (const t of tables.values()) if (now - t.seen > (anyone(t) ? staleMs : t.game ? idleMs : lobbyMs)) drop(t, 'This table sat unused, so it has closed.');
+  }, beatMs);
+  function stop() { clearInterval(beat); for (const t of tables.values()) { clearTimeout(t.timer); clearTimeout(t.grace); } tables.clear(); }
+  server.on('close', stop);
+  /** Say goodbye to everyone and stop. Resolves when the port is free. */
+  function close() {
+    for (const ws of wss.clients) { ws.table = ws.seat = null; ws.close(1001, 'The host is shutting down'); }
+    stop(); wss.close();
+    const force = setTimeout(() => { for (const ws of wss.clients) ws.terminate(); server.closeAllConnections(); }, 1000);
+    return new Promise(done => server.close(() => { clearTimeout(force); done(); }));
+  }
+  return { server, wss, tables, close };
 }
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const port = +process.env.PORT || 8790;
-  createHost().server.listen(port, () => console.log(`Hushwater is open at http://localhost:${port}`));
+  const port = +process.env.PORT || 8790, minutes = process.env.TURN_MINUTES; // TURN_MINUTES=0 means no limit
+  const host = createHost(minutes >= 0 ? { turnMs: +minutes * 60000 || Infinity } : {});
+  const failed = e => { console.error(e.code === 'EADDRINUSE' ? `Port ${port} is already in use. Try PORT=${port + 1} npm start` : e); process.exit(1); };
+  host.server.on('error', failed); host.wss.on('error', failed);
+  host.server.listen(port, () => console.log(`Hushwater is open at http://localhost:${port}`));
+  for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => host.close().then(() => process.exit(0)));
 }
