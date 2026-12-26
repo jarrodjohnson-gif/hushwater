@@ -1,0 +1,14 @@
+{
+  "name": "hushwater",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A race to rob a sinking ruin. 2 to 4 thieves, online or against bots.",
+  "scripts": {
+    "start": "node server/host.js",
+    "test": "node --test test/*.test.js",
+    "sim": "node scripts/sim.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ws": "^8.18.0" }
+}

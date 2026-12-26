@@ -1,0 +1,55 @@
+:root{color-scheme:dark;--deep:#0b3138;--water:#125059;--stone:#e2d3bd;--ink:#1c2426;--foam:#eef7f2;--relic:#ff7fc4;--dim:#a9c9c6}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--deep);color:var(--foam);font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Rakkas,Georgia,serif;font-weight:400;line-height:1;margin:0}
+p{margin:0}button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;border-radius:10px;padding:0 16px}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--relic);outline-offset:2px}
+.go{background:var(--stone);color:var(--ink);font-weight:800}.go:disabled{opacity:.4;cursor:default}
+.hot{background:var(--relic)}
+.plain{background:#0006;color:var(--foam);font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* menu */
+#menu{min-height:100dvh;display:grid;grid-template-rows:minmax(200px,48dvh) auto;background:var(--water)}
+#scene{width:100%;height:100%;display:block}
+.pitch{background:var(--deep);padding:26px max(20px,calc(50vw - 280px)) 36px;display:grid;gap:16px;align-content:start;justify-items:start}
+.pitch h1{font-size:clamp(52px,14vw,84px);color:var(--stone)}
+.pitch>p{font-size:20px;max-width:34ch}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+form#online{display:grid;gap:8px;border-top:2px solid var(--water);padding-top:16px;width:100%}
+input{background:#fff;color:#1c2426;border:0;border-radius:10px;min-height:44px;padding:0 12px;max-width:240px}#code{width:88px;text-transform:uppercase}
+#lobby{width:100%;display:grid;gap:10px}#lobby strong{font:400 56px/1 Rakkas,serif;color:var(--relic);letter-spacing:.06em}
+/* game */
+#game{height:100dvh;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}
+#thieves{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}
+.thief{padding:6px 8px;background:#08262c;border-top:5px solid var(--c);font-size:14px;line-height:1.25}
+.thief.on{background:var(--c);color:#16201f}.thief.gone{opacity:.55}
+.thief b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thief span{display:inline-block;margin-right:7px;white-space:nowrap}
+#ruin{position:relative;background:var(--water);overflow:hidden}
+#board{width:100%;height:100%;display:block;touch-action:manipulation}
+#tide{position:absolute;top:8px;left:10px;font-weight:700;font-size:15px;background:#08262ccc;padding:4px 10px;border-radius:8px}
+#zoom{position:absolute;top:4px;right:6px;font-size:15px}
+#news{position:absolute;left:10px;right:10px;bottom:8px;text-align:center;font-weight:700;text-shadow:0 1px 3px #000,0 0 8px #000;pointer-events:none}
+.can{cursor:pointer}.can .spot{animation:glow 1.5s ease-in-out infinite alternate}@keyframes glow{from{opacity:.35}to{opacity:.95}}
+#pawns>g{transition:transform .35s ease}
+#pawns .bob{animation:bob 1.6s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(-2px)}}
+footer{background:#08262c;padding:8px 0 max(8px,env(safe-area-inset-bottom))}
+#bar{display:flex;gap:8px;padding:0 10px 8px;align-items:center;flex-wrap:wrap}
+#bar .steps{font:400 24px/1 Rakkas,serif;margin-right:auto;color:var(--stone)}#bar button{padding:0 13px}
+#hand,#row{display:flex;gap:8px;overflow-x:auto;padding:4px 10px 6px}
+.card{flex:0 0 132px;min-height:138px;border-radius:10px;padding:0;background:var(--stone);color:var(--ink);text-align:left;display:flex;flex-direction:column;overflow:hidden;font-weight:500;font-size:14px;line-height:1.2}
+.card .top{background:var(--k);color:#fff;padding:7px 9px;font-weight:800;font-size:15px;width:100%;min-height:50px;display:flex;align-items:center}
+.card ul{list-style:none;margin:0;padding:7px 9px;display:grid;gap:4px;flex:1;align-content:start}
+.card .cost{padding:0 9px 7px;font-weight:800;display:flex;justify-content:space-between;width:100%}
+.card:disabled{filter:saturate(.4) brightness(.72);cursor:default}
+.card:not(:disabled):hover{transform:translateY(-3px)}
+#shop{display:none;background:#08262c;padding:12px 0}#shop h2{font-size:28px;padding:0 12px 6px;display:flex;justify-content:space-between;align-items:center;color:var(--stone)}#shop h2 button{font:700 16px "Alegreya Sans",sans-serif}
+#shop.open{display:block;position:fixed;inset:auto 0 0;z-index:5;border-top:4px solid var(--stone);padding-bottom:max(16px,env(safe-area-inset-bottom))}
+dialog{border:0;border-radius:16px;background:var(--stone);color:var(--ink);max-width:min(560px,92vw);padding:22px}dialog::backdrop{background:#04181cd0}
+dialog h2{font-size:38px;margin-bottom:12px}dialog p{margin-bottom:10px}dialog .go{background:var(--deep);color:var(--foam)}
+dialog table{width:100%;border-collapse:collapse;margin:10px 0 16px;font-variant-numeric:tabular-nums}dialog td,dialog th{padding:7px 4px;text-align:right;border-bottom:1px solid #0003}dialog td:first-child,dialog th:first-child{text-align:left}
+@media(min-width:900px){#game{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 300px}#thieves,footer{grid-column:1/-1}#shop,#shop.open{display:block;position:static;border:0;overflow-y:auto}#shut,#bar .shopbtn{display:none}#row{flex-direction:column}#row .card{flex:none;width:100%;min-height:0}#row .top{min-height:0}#hand{justify-content:center}.card{flex-basis:150px}.thief{padding:8px 14px;font-size:16px}.thief b{font-size:19px}
+#menu{grid-template:1fr/1.2fr 1fr}.pitch{padding:48px;align-content:center}}
+@media(max-height:480px){.card{min-height:96px}}

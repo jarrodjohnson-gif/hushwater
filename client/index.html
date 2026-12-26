@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hushwater</title>
+<meta name="claude:search" content="Hushwater is a playable deck-building race game. Two to four thieves explore a sinking ruin room by room, grab a relic and get out before the water and a noise-hunting creature reach them. Dark teal water, pale stone hex rooms, cards along the bottom. Play against bots in the browser.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Rakkas&display=swap">
+<link rel="stylesheet" href="./style.css">
+</head><body>
+<main id="menu">
+  <svg id="scene" viewBox="0 0 400 230" aria-hidden="true"></svg>
+  <div class="pitch">
+    <h1>Hushwater</h1>
+    <p>The ruin is sinking. Grab a relic, keep quiet, and get out before the others do.</p>
+    <button id="resume" class="go" hidden>Continue your race</button>
+    <div class="row"><span>Race against</span>
+      <button class="go" data-bots="1">1 bot</button><button class="go" data-bots="2">2 bots</button><button class="go" data-bots="3">3 bots</button></div>
+    <form id="online" hidden>
+      <label for="nick">Your name</label><input id="nick" maxlength="14" autocomplete="nickname">
+      <div class="row"><button type="button" id="host" class="go">Open a table</button><input id="code" aria-label="Table code" placeholder="Code" maxlength="4" autocapitalize="characters" autocomplete="off"><button class="go" id="join">Join</button></div>
+    </form>
+    <div id="lobby" hidden></div>
+    <button class="plain" data-help>How to play</button>
+  </div>
+</main>
+<div id="game" hidden>
+  <header id="thieves"></header>
+  <section id="ruin"><svg id="board" role="group" aria-label="The ruin"><g id="rooms"></g><g id="pawns"></g></svg>
+    <p id="tide"></p><button id="zoom" class="plain"></button><p id="news" aria-live="polite"></p></section>
+  <aside id="shop"><h2>Market <button id="shut" class="plain">Close</button></h2><div id="row"></div></aside>
+  <footer><div id="bar"></div><div id="hand"></div></footer>
+</div>
+<dialog id="help"><h2>How to play</h2>
+  <p><b>Win</b> by having the most points. Relics, pearls and good cards all count, and the first thieves out get a bonus.</p>
+  <p><b>On your turn</b> play cards from your hand for steps, pearls and quiet. Tap a glowing room to move there. Spend pearls in the Market to add better cards to your deck.</p>
+  <p><b>New rooms</b> appear when you walk into the dark. You choose which way they face. Opening one costs an extra step and makes 1 noise. Squeezing through a wall costs an extra step and makes 2.</p>
+  <p><b>The Listener</b> moves at the end of every round toward the noisiest thief. If it reaches you, you lose 2 air. It gets faster each time someone takes a relic.</p>
+  <p><b>The water</b> starts rising from the outer rooms in round 12, or as soon as one thief escapes. End your turn in a flooded room and you lose 2 air.</p>
+  <p><b>Get out</b> by carrying one relic back to the Landing. Run out of air and you drop the relic, lose half your pearls and miss the bonus.</p>
+  <form method="dialog"><button class="go">Got it</button></form></dialog>
+<dialog id="end"></dialog>
+<script type="module" src="./main.js"></script>
+</body></html>
