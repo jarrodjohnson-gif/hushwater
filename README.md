@@ -49,6 +49,11 @@ Good to know:
 - Opening your seat in a second tab moves it there. The first tab stops.
 - Stopping `npm start` ends every table. Races are not saved yet.
 
+
+### Keep it online with Render
+
+`render.yaml` tells [Render](https://render.com) how to run the online version. Sign in there with GitHub, choose New, then Blueprint, and pick this repository. On the free plan the game sleeps after 15 quiet minutes, takes about a minute to wake, and forgets open tables when it sleeps.
+
 ## What is in this folder
 
 | Path | What it is |
