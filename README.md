@@ -50,6 +50,10 @@ Good to know:
 - Stopping `npm start` ends every table. Races are not saved yet.
 
 
+### On Windows, the short way
+
+Double-click **Play Hushwater online.bat**. It sets the game up the first time, installs the tunnel if needed, and shows a link to send to friends.
+
 ### Keep it online with Render
 
 `render.yaml` tells [Render](https://render.com) how to run the online version. Sign in there with GitHub, choose New, then Blueprint, and pick this repository. On the free plan the game sleeps after 15 quiet minutes, takes about a minute to wake, and forgets open tables when it sleeps.
