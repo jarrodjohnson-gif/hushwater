@@ -1,0 +1,35 @@
+# Puts the newest main on the playable page (the gh-pages branch), once the checks pass.
+name: publish
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency: publish
+jobs:
+  publish:
+    if: github.repository == 'joshspicy2/HushWater'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Update the page
+        run: |
+          git fetch origin gh-pages
+          git worktree add ../page origin/gh-pages
+          cd ../page
+          git rm -rq .
+          mkdir -p src
+          cp ../HushWater/client/* .
+          cp ../HushWater/src/*.js src/
+          touch .nojekyll
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Page from ${GITHUB_SHA::7}"
+          git push origin HEAD:gh-pages

@@ -76,6 +76,10 @@ Double-click **Play Hushwater online.bat**. It sets the game up the first time, 
 | `scripts/sim.js` | Plays many bot races and prints statistics. |
 | `docs/ROADMAP.md` | What might come next. |
 
+## Helping out
+
+People and AI agents both start with [AGENTS.md](AGENTS.md): how to pick a job, get a separate worktree and send it in.
+
 ## Tests and the simulator
 
 `npm test` runs every test. GitHub also runs them on each push and pull request.
