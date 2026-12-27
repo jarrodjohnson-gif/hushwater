@@ -176,6 +176,11 @@ export function passage(s, a, d, slip) {
   const wall = !door && !slip;
   return { to: b, wall, cost: (wall ? 2 : 1) + (there ? 0 : 1), noise: (wall ? 2 : 0) + (there ? 0 : 1), fresh: !there };
 }
+/** All the noise a move will make for this thief: the way through, hurrying, chimes and a rival's rattle. w comes from passage(). */
+export function noiseOf(s, p, w) {
+  const room = s.rooms[w.to];
+  return w.noise + (p.moved >= 4 ? 1 : 0) + (room?.kind === 'chimes' && !flooded(s, w.to) ? 2 : 0) + (room?.trap !== undefined && room.trap !== p.seat ? RATTLE_NOISE : 0);
+}
 // The Listener only uses rooms that are already open, and slides through walls.
 const open = (s, k) => DIRS.map((_, d) => step(k, d)).filter(n => s.rooms[n]);
 
@@ -230,7 +235,7 @@ const ACTIONS = {
       s.pending.options = turnsThatFit(s, w.to, dir);
       if (t.kind === 'pearls') s.pending.n = ring(w.to) >= 3 ? 3 : 2;
       if (s.pending.options.length === 1) return ACTIONS.turn(s, p, { option: 0 });
-    } else { arrive(s, p, w.to); say(s, 'move', { seat: p.seat, wall: w.wall }); }
+    } else { say(s, 'move', { seat: p.seat, wall: w.wall }); arrive(s, p, w.to); }
   },
   turn(s, p, { option }) {
     const t = s.pending; if (!t) return 'There is no room to turn';
@@ -333,6 +338,8 @@ function wake(s) { // the Listener starts in, and returns to, the open room fart
 function listen(s) {
   if (!s.listener) { if (s.round >= WAKES) { wake(s); if (s.listener) say(s, 'wake', {}); } return; }
   const prey = inRuin(s).filter(p => p.noise > 0 && !flooded(s, p.at)).sort((a, b) => b.noise - a.noise || dist(a.at, s.listener) - dist(b.at, s.listener))[0];
+  const loudest = Math.max(0, ...inRuin(s).map(p => p.noise));
+  for (const p of inRuin(s)) if (loudest && p.noise === loudest && flooded(s, p.at)) say(s, 'hidden', { seat: p.seat }); // the water saved them
   if (!prey) return;
   s.hunt = prey.seat;
   for (let i = 0; i < s.alert && s.listener !== prey.at; i++) s.listener = toward(s, s.listener, prey.at);

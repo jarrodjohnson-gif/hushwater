@@ -79,8 +79,9 @@ export function recordRace(season, game) {
     const t = s.thieves[seat], points = pointsFor(s.race, place);
     t.points += points; t.perks = []; t.offers = [];
     const p = game.players[seat], home = p.status === 'escaped' ? haul(p) : t.deck;
-    while (home.length < MIN_DECK) home.push('wade');
-    t.fresh = extras(home, t.deck); t.deck = home;
+    t.fresh = extras(home, t.deck);
+    while (home.length < MIN_DECK) home.push('wade'); // filler, so it isn't news
+    t.deck = home;
     t.last = { place, points, score: game.players[seat].score.total, out: game.players[seat].status === 'escaped' };
   });
   if (s.race >= RACES) { s.phase = 'done'; return s; }

@@ -194,3 +194,17 @@ test('water hides a thief from the Listener, floats chests, stills chimes and wa
   let u = two(4); u.round = 11; u.water = 3; u.rooms['2,0'] = { doors: [0, 3], kind: 'plain', trap: 0 }; u.rooms['1,0'] = { doors: [0, 3], kind: 'plain', trap: 0 };
   u = act(act(u, 0, { type: 'end' }).state, 1, { type: 'end' }).state; assert.equal(u.water, 2); assert.equal(u.rooms['2,0'].trap, undefined); assert.equal(u.rooms['1,0'].trap, 0);
 });
+
+test('noiseOf says exactly what a move will cost in noise', async () => {
+  const { noiseOf } = await import('../src/engine.js');
+  for (const [kind, moved, trap] of [['plain', 0], ['chimes', 0], ['plain', 4], ['chimes', 5, 1], ['plain', 0, 0]]) {
+    const s = two(4), p = s.players[0]; inRoom(s, 0, '1,0'); s.rooms['2,0'] = { doors: [0, 1, 2, 3, 4, 5], kind, ...(trap === undefined ? {} : { trap }) };
+    p.steps = 3; p.moved = moved; const said = noiseOf(s, p, passage(s, '1,0', 0, 0));
+    assert.equal(act(s, 0, { type: 'move', dir: 0 }).state.players[0].noise, said, `${kind} ${moved} ${trap}`);
+  }
+});
+test('the log says when the water hid the loudest thief', () => {
+  let s = two(4); s.water = 2; s.round = 5; inRoom(s, 0, '2,0'); inRoom(s, 1, '-1,0'); s.players[0].noise = 6; s.listener = '1,0'; s.rooms['1,0'] = { doors: [0, 3], kind: 'plain' };
+  s = act(act(s, 0, { type: 'end' }).state, 1, { type: 'end' }).state;
+  assert.ok(s.log.some(e => e.type === 'hidden' && e.seat === 0)); assert.ok(!s.log.some(e => e.type === 'hidden' && e.seat === 1));
+});
