@@ -5,7 +5,7 @@ Hushwater is a turn-based deck-building race for 2 to 4 thieves, played in a web
 It is an original game. Its rules, code, words and pictures were made from scratch for this project.
 
 
-The ruin is drawn in 3D with models built in code (`client/ruin3d.js`), using [Three.js](https://threejs.org) under its MIT licence (`client/three-LICENSE.txt`). The Menu switches to a flat map, which is also used on devices that can't draw 3D.
+The ruin is drawn in 3D with models built in code (`client/ruin3d.js`), using [Three.js](https://threejs.org) under its MIT licence (`client/three-LICENSE.txt`). Every sound is made in code too (`client/sound.js`), with no recordings. The Menu has sound and brightness sliders, and switches to a flat map, which is also used on devices that can't draw 3D.
 
 ## How to play, in brief
 
@@ -85,7 +85,6 @@ Double-click **Play Hushwater online.bat**. It sets the game up the first time, 
 ## Not built yet
 
 - Seasons for online tables: seasons are only for races against bots so far.
-- Sound and music.
 - Saved online tables: restarting the host ends them. A race against bots is remembered by your browser.
 - Accounts, friend lists, rankings and matchmaking: you join by code only.
 - Permanent hosting: it runs while your computer does.
