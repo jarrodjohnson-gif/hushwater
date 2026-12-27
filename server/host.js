@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { newGame, act, viewFor } from '../src/engine.js';
 import { botAct } from '../src/bot.js';
+import { paceOf } from '../src/pace.js';
 import { CARDS } from '../src/cards.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -83,7 +84,7 @@ export function createHost({ botMs = 450, awayMs = 45000, turnMs = 5 * 60000, gr
     const bot = t.late || wait <= 0;
     t.seats.forEach((x, i) => tell(x.ws, { t: 'view', view: viewFor(g, i), left: g.over || bot || wait === Infinity ? null : wait }));
     if (g.over || !anyone(t)) return; // an empty table waits for someone to come back
-    if (bot) later(t, 'timer', botMs, () => botMove(t)); else if (wait < Infinity) later(t, 'timer', wait + 1, () => go(t));
+    if (bot) { const ms = botMs * paceOf(t.game.log, t.paced ?? 0) / 450; t.paced = t.game.log.at(-1)?.id ?? 0; later(t, 'timer', ms, () => botMove(t)); } else if (wait < Infinity) later(t, 'timer', wait + 1, () => go(t));
   }
   function botMove(t) {
     const seat = t.game.turn;

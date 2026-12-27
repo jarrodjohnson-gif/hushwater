@@ -4,6 +4,9 @@ Hushwater is a turn-based deck-building race for 2 to 4 thieves, played in a web
 
 It is an original game. Its rules, code, words and pictures were made from scratch for this project.
 
+
+The ruin is drawn in 3D with models built in code (`client/ruin3d.js`), using [Three.js](https://threejs.org) under its MIT licence (`client/three-LICENSE.txt`). The Menu switches to a flat map, which is also used on devices that can't draw 3D.
+
 ## How to play, in brief
 
 - **Goal:** have the most points. Relics, pearls and good cards score, and getting out early earns a bonus.
