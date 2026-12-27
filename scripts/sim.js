@@ -25,7 +25,7 @@ export function stats(n, N, pickStyles, from = 0) {
       for (const e of s.log) if (e.id > last) {
         if (e.type === 'hurt') e.why === 'water' ? (t.drown++, wet = 1) : t.caught++;
         if (e.type === 'buy' || e.type === 'grab' || e.type === 'dare') { t.buys++; t.bought[e.card] = (t.bought[e.card] ?? 0) + 1; }
-        if (e.type === 'cavein') t.caveins++; if (e.type === 'trap') t.traps = (t.traps ?? 0) + 1; if (e.type === 'sprung') t.sprung = (t.sprung ?? 0) + 1;
+        if (e.type === 'cavein') t.caveins++; if (e.type === 'relic') t.took = (t.took ?? 0) + 1; if (e.type === 'trap') t.traps = (t.traps ?? 0) + 1; if (e.type === 'sprung') t.sprung = (t.sprung ?? 0) + 1;
         if (e.type === 'escaped' && !out) out = e.round;
       }
       last = s.seq;
@@ -48,7 +48,7 @@ if (process.argv[1]?.endsWith('sim.js')) {
   const N = +process.argv[2] || 300, arg = process.argv[4], list = arg?.split(',');
   for (const n of process.env.SEATS ? [+process.env.SEATS] : [2, 3, 4]) {
     const t = stats(n, N, arg === 'mix' ? mix : list ? () => list : null, +process.env.FROM || 0), f = x => (x / N).toFixed(2);
-    console.log(`${n} thieves: rounds ${f(t.rounds)} (max ${t.max}), first out in round ${f(t.firstOut)}, escaped ${f(t.esc)} of ${n}, two or more out ${f(t.two)}, nobody out ${f(t.none)}, first out wins ${f(t.first)}, by seat ${t.seat.map(x => (x / N).toFixed(3))}, winning score ${f(t.win)}, caught ${f(t.caught)}, drowned ${f(t.drown)}, someone drowned in ${f(t.wet)}, bought or claimed ${f(t.buys)}, cave-ins ${f(t.caveins)}, rattles set ${f(t.traps ?? 0)}, sprung ${f(t.sprung ?? 0)}`);
+    console.log(`${n} thieves: rounds ${f(t.rounds)} (max ${t.max}), first out in round ${f(t.firstOut)}, escaped ${f(t.esc)} of ${n}, two or more out ${f(t.two)}, nobody out ${f(t.none)}, first out wins ${f(t.first)}, by seat ${t.seat.map(x => (x / N).toFixed(3))}, winning score ${f(t.win)}, caught ${f(t.caught)}, drowned ${f(t.drown)}, someone drowned in ${f(t.wet)}, bought or claimed ${f(t.buys)}, relics taken ${f(t.took ?? 0)}, cave-ins ${f(t.caveins)}, rattles set ${f(t.traps ?? 0)}, sprung ${f(t.sprung ?? 0)}`);
     if (Object.keys(t.style).length) console.log('  by style: ' + Object.entries(t.style).map(([k, [a, b]]) => `${k} ${(b / a * n / 1).toFixed(2)}x fair share`).join(', '));
     if (process.argv[3] === 'x') console.log(MARKET.map(c => [c.id, t.bought[c.id] ?? 0, t.had[c.id] ? +(t.won[c.id] / t.had[c.id]).toFixed(2) : '-']).sort((a, b) => b[1] - a[1]).map(x => x.join(' ')).join(' | '));
   }

@@ -25,13 +25,7 @@ Done when: new players finish a race without help, and no seat or card clearly d
 
 Done when: finishing a race gives a reason to start another.
 
-## 3. Sound
-
-- Make or commission original sounds: steps, a new room, pearls, the Listener, rising water, a relic.
-- Add a mute button and remember the choice.
-- Never rely on sound alone to tell a player something.
-
-## 4. Hosting
+## 3. Hosting
 
 - Save tables to disk, so a restart does not end a race.
 - Move to a small always-on server with a fixed address.

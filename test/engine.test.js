@@ -21,7 +21,7 @@ test('bad actions are refused', () => {
 });
 test('a view hides hands, decks and the seed', () => {
   const v = viewFor(two(3), 0);
-  assert.equal(v.rng, undefined); assert.equal(v.stack, undefined); assert.equal(v.deck, undefined);
+  assert.equal(v.rng, undefined); assert.equal(v.below, undefined); assert.equal(v.deck, undefined);
   assert.deepEqual(v.players[1].hand, []); assert.equal(v.players[1].deck, undefined); assert.equal(v.players[0].hand.length, 5);
 });
 test('opening a room costs 2 steps and 1 noise, and it connects', () => {
@@ -122,7 +122,7 @@ test('being caught costs air and gives Jitters, which go off even if you sit on 
 test('noise past the cap shuts a doorway nearby, and never traps anyone', () => {
   let s = hand(halls(two(4), '1,0', '2,0', '1,1'), 0, ...Array(12).fill('panic')); s.players[0].at = '1,0';
   let falls = 0;
-  while (s.players[0].hand.length) { s = ok(s, 0, { type: 'play', i: 0 }); assert.ok(s.players[0].noise <= NOISE_CAP); if (s.log.at(-1).type === 'cavein') { falls++; const e = s.log.at(-1); assert.equal(e.seat, 0); assert.ok(s.rooms[e.at] && !s.rooms[e.at].doors.includes(e.side)); } }
+  while (s.players[0].hand.length) { if (falls === 1) { const n = s.log.filter(e => e.type === 'cavein').length, again = ok(s, 0, { type: 'play', i: 0 }); assert.equal(again.log.filter(e => e.type === 'cavein').length, n); } s.players[0].caved = 0; s = ok(s, 0, { type: 'play', i: 0 }); assert.ok(s.players[0].noise <= NOISE_CAP); if (s.log.at(-1).type === 'cavein') { falls++; const e = s.log.at(-1); assert.equal(e.seat, 0); assert.ok(s.rooms[e.at] && !s.rooms[e.at].doors.includes(e.side)); } }
   assert.ok(falls >= 6); assert.equal(s.rooms[HOME].doors.length, 6);
   for (const k of Object.keys(s.rooms)) for (let d = 0; d < 6; d++) assert.ok(passage(s, k, d, 0).cost <= 3);
 });
@@ -207,4 +207,17 @@ test('the log says when the water hid the loudest thief', () => {
   let s = two(4); s.water = 2; s.round = 5; inRoom(s, 0, '2,0'); inRoom(s, 1, '-1,0'); s.players[0].noise = 6; s.listener = '1,0'; s.rooms['1,0'] = { doors: [0, 3], kind: 'plain' };
   s = act(act(s, 0, { type: 'end' }).state, 1, { type: 'end' }).state;
   assert.ok(s.log.some(e => e.type === 'hidden' && e.seat === 0)); assert.ok(!s.log.some(e => e.type === 'hidden' && e.seat === 1));
+});
+
+test('a thief can carry three relics, louder with each, and drops them all', () => {
+  let s = two(4); const p = () => s.players[0]; s.relics = {}; s.rooms['1,0'] = { doors: [0, 1, 2, 3, 4, 5], kind: 'plain' }; p().at = '1,0';
+  for (const [i, value] of [13, 9, 11].entries()) { s.relics['1,0'] = { value, at: '1,0' }; s = ok(s, 0, { type: 'take' }); assert.equal(p().relic.all.length, i + 1); }
+  assert.equal(p().relic.value, 33); s.relics['1,0'] = { value: 5, at: '1,0' }; assert.match(act(s, 0, { type: 'take' }).error, /3 relics/); s.relics = {};
+  p().noise = 0; p().quiet = 0; p().steps = 1; s = ok(s, 0, { type: 'move', dir: 3 }); assert.equal(p().noise, 2);
+  s.water = 0; p().air = 1; s = ok(s, 0, { type: 'end' }); assert.deepEqual(s.relics[HOME], { value: 13, at: HOME, under: [11, 9] });
+});
+test('lanterns show the kind of nearby rooms, and opening one finds just that', () => {
+  let s = two(8); const v = viewFor(s, 0); assert.equal(Object.keys(v.glimpse).length, 18);
+  assert.ok(Object.values(v.glimpse).every(k => typeof k === 'string'));
+  const k = step(HOME, 0); s.players[0].steps = 2; s = ok(s, 0, { type: 'move', dir: 0 }); assert.equal((s.pending ?? s.rooms[k]).kind, v.glimpse[k]);
 });

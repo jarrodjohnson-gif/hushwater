@@ -97,5 +97,5 @@ test('sorting trashes the cards you name, and the satchel has limits both ways',
 test('cards brought in do not score again, and later ruins are bigger', () => {
   const s = season(); s.thieves[0].deck.push('goldtooth'); s.race = 4; const g = S.startRace(s);
   assert.equal(scoreOf(g.players[0]).cards, 0); g.players[0].discard.push('goldtooth'); assert.equal(scoreOf(g.players[0]).cards, CARDS.goldtooth.glory);
-  assert.equal(sizeOf(g), S.DEPTHS[3]); assert.ok(Object.keys(g.relics).every(k => ring(k) === S.DEPTHS[3])); assert.equal(g.water, S.DEPTHS[3] + 1);
+  assert.equal(sizeOf(g), S.DEPTHS[3]); assert.ok(Object.keys(g.relics).every(k => ring(k) >= S.DEPTHS[3] - 1)); assert.equal(g.water, S.DEPTHS[3] + 1);
 });

@@ -68,7 +68,7 @@ test('hostile messages never crash the host, break the race or move another seat
   assert.equal(JSON.stringify(table(a).game), before); assert.equal(h.tables.size, 1);
 
   // A new room waiting to be turned is where a bad option could once wreck the race.
-  const g = table(a).game; g.players[0].steps = 9; g.stack.at(-1).shape = 2;
+  const g = table(a).game; g.players[0].steps = 9; for (const k in g.below) { g.below[k].shape = 2; delete g.relics[k]; }
   a.send({ t: 'act', action: { type: 'move', dir: 0 } }); await until(() => table(a).game.pending);
   for (const v of odd) a.send({ t: 'act', action: { type: 'turn', option: v } });
   await nap(50); assert.ok(table(a).game.pending);
@@ -207,7 +207,7 @@ test('hidden things and other people\'s tokens never leave the host', async t =>
   assert.deepEqual(Object.keys(a.lobby).sort(), ['code', 'host', 'seats', 't', 'token']);
   // Change everything a seat should not know. If its view stays the same, nothing leaked.
   const s = newGame({ players: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], seed: 5 }), was = JSON.stringify(viewFor(s, 0));
-  s.rng ^= 12345; s.stack.reverse(); s.deck.reverse(); s.players[0].deck.reverse();
+  s.rng ^= 12345; for (const k in s.below) s.below[k].shape = (s.below[k].shape + 1) % 8; s.deck.reverse(); s.players[0].deck.reverse();
   for (const p of s.players.slice(1)) { const all = [...p.deck, ...p.hand].reverse(); p.hand = all.splice(0, p.hand.length); p.deck = all; }
   assert.equal(JSON.stringify(viewFor(s, 0)), was);
 });

@@ -16,7 +16,7 @@ The ruin is drawn in 3D with models built in code (`client/ruin3d.js`), using [T
 - **Rattles** are noise traps you leave for rivals. Everyone gets two.
 - **Flooded rooms** hide you from the Listener and float chests open, if you can spare the air.
 - **The water** rises from the outer rooms inwards, and starts sooner once someone escapes. Ending your turn in a flooded room costs air.
-- **Getting out:** carry one relic back to the Landing, where you started. Run out of air and you lose the relic and half your pearls.
+- **Getting out:** carry a relic back to the Landing, where you started. You can take up to three, but extra ones make you louder. Run out of air and you lose them and half your pearls.
 
 The "How to play" button in the game has the exact numbers.
 
