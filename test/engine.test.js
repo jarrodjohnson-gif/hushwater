@@ -24,11 +24,23 @@ test('a view hides hands, decks and the seed', () => {
   assert.equal(v.rng, undefined); assert.equal(v.below, undefined); assert.equal(v.deck, undefined);
   assert.deepEqual(v.players[1].hand, []); assert.equal(v.players[1].deck, undefined); assert.equal(v.players[0].hand.length, 5);
 });
-test('opening a room costs 2 steps and 1 noise, and it connects', () => {
-  let s = hand(two(4), 0, 'longstride'); s = act(s, 0, { type: 'play', i: 0 }).state; s = act(s, 0, { type: 'move', dir: 0 }).state;
-  if (s.pending) { assert.ok(act(s, 0, { type: 'end' }).error); s = act(s, 0, { type: 'turn', option: 0 }).state; }
-  const p = s.players[0]; assert.equal(p.steps, 1); assert.ok(p.noise >= 1 || s.rooms[p.at].kind === 'moss'); assert.equal(p.at, step(HOME, 0));
+test('opening a room costs 1 step and 1 noise, and it connects', () => {
+  let s = two(4); s.below[step(HOME, 0)] = { kind: 'plain', shape: 0 }; s.players[0].steps = 3;
+  s = ok(s, 0, { type: 'move', dir: 0 });
+  if (s.pending) { assert.ok(act(s, 0, { type: 'end' }).error); s = ok(s, 0, { type: 'turn', option: 0 }); }
+  const p = s.players[0]; assert.equal(p.steps, 2); assert.equal(p.noise, 1); assert.equal(p.at, step(HOME, 0));
   assert.equal(passage(s, p.at, 3, 0).wall, false);
+});
+test('walking behind into a room a rival opened costs 1 step and 0 noise', () => {
+  let s = two(4); s.below[step(HOME, 0)] = { kind: 'plain', shape: 0 }; s.players[0].steps = 1;
+  s = ok(s, 0, { type: 'move', dir: 0 }); if (s.pending) s = ok(s, 0, { type: 'turn', option: 0 });
+  s = ok(s, 0, { type: 'end' }); s.players[1].steps = 3; s = ok(s, 1, { type: 'move', dir: 0 });
+  const p = s.players[1]; assert.equal(p.steps, 2); assert.equal(p.noise, 0); assert.equal(p.at, step(HOME, 0));
+});
+test('through a wall, opening costs 2 steps and 3 noise, and following costs 2 steps and 2 noise', () => {
+  const s = two(4); s.rooms['1,0'] = { doors: [3], kind: 'plain' }; s.players[0].at = '1,0';
+  let w = passage(s, '1,0', 0, 0); assert.deepEqual([w.cost, w.noise, w.fresh], [2, 3, true]);
+  halls(s, '2,0'); w = passage(s, '1,0', 0, 0); assert.deepEqual([w.cost, w.noise, w.fresh], [2, 2, false]);
 });
 test('hush removes noise, then banks up to 3 quiet', () => {
   const s = hand(two(4), 0, 'stillwater', 'panic'); s.players[0].noise = 2;
@@ -202,6 +214,13 @@ test('noiseOf says exactly what a move will cost in noise', async () => {
     p.steps = 3; p.moved = moved; const said = noiseOf(s, p, passage(s, '1,0', 0, 0));
     assert.equal(act(s, 0, { type: 'move', dir: 0 }).state.players[0].noise, said, `${kind} ${moved} ${trap}`);
   }
+});
+test('noiseOf counts the chimes a lantern has already shown in an unopened room', async () => {
+  const { noiseOf } = await import('../src/engine.js');
+  const s = two(4), k = step(HOME, 0); s.below[k] = { kind: 'chimes', shape: 0 }; s.players[0].steps = 1;
+  const v = viewFor(s, 0), said = noiseOf(v, v.players[0], passage(v, HOME, 0, 0)); assert.equal(said, 3);
+  let t = ok(s, 0, { type: 'move', dir: 0 }); if (t.pending) t = ok(t, 0, { type: 'turn', option: 0 });
+  assert.equal(t.players[0].noise, said);
 });
 test('the log says when the water hid the loudest thief', () => {
   let s = two(4); s.water = 2; s.round = 5; inRoom(s, 0, '2,0'); inRoom(s, 1, '-1,0'); s.players[0].noise = 6; s.listener = '1,0'; s.rooms['1,0'] = { doors: [0, 3], kind: 'plain' };
