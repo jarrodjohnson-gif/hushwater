@@ -8,6 +8,7 @@ import { newGame, act, viewFor } from '../src/engine.js';
 import { botAct } from '../src/bot.js';
 import { paceOf } from '../src/pace.js';
 import { CARDS } from '../src/cards.js';
+import { cleanText, allow, remember } from './chat.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const TYPE = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
@@ -26,7 +27,7 @@ function sameSite(req) {
   try { return new URL(from).host === String(req.headers.host).toLowerCase(); } catch { return false; }
 }
 const text = x => typeof x === 'string' ? x : '';
-const nameOf = x => [...text(x).replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, 14).join('') || 'Thief';
+const nameOf = x => [...cleanText(text(x).replace(/[\s\p{Cc}]+/gu, ' ')) ?? ''].slice(0, 14).join('') || 'Thief';
 // Actions reach the rules as a type plus whole numbers, never anything stranger.
 const clean = a => ({ ...Object.fromEntries(Object.entries(a ?? {}).filter(([, n]) => Number.isSafeInteger(n) && n >= 0)), type: text(a?.type) });
 
@@ -53,6 +54,9 @@ export function createHost({ botMs = 450, awayMs = 45000, turnMs = 5 * 60000, gr
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048, verifyClient: ({ req }) => sameSite(req) && wss.clients.size < maxSockets });
 
   const tell = (ws, m) => { if (ws?.readyState !== 1) return; if (ws.bufferedAmount > 1e6) ws.terminate(); else ws.send(JSON.stringify(m)); };
+  /** A chat line as one seat sees it. The host fills in who spoke; nothing the page claims about that is used. */
+  const said = (t, { by, ...l }, s) => ({ ...l, seat: t.seats.indexOf(by), you: by === s }); // seat is -1 for someone who has left
+  const history = (t, s) => tell(s.ws, { t: 'chats', lines: t.chat.map(l => said(t, l, s)) });
   const lobby = t => t.seats.forEach(s => tell(s.ws, { t: 'lobby', code: t.code, token: s.token, seats: t.seats.map(x => x.name), host: s === t.host }));
   const anyone = t => t.seats.some(s => s.ws);
   /** Time left of the `ms` allowed to someone who dropped (none if they chose to leave). It only starts once somebody is there to wait for them. */
@@ -95,11 +99,16 @@ export function createHost({ botMs = 450, awayMs = 45000, turnMs = 5 * 60000, gr
     }
     throw new Error('No bot move worked');
   }
+  /** Give up the seats of people who are gone. The others move up, so their old lines are sent again in their new colours. */
+  function clear(t) {
+    const out = t.seats.filter(s => gone(t, s)); if (!out.length) return;
+    t.seats = t.seats.filter(s => !out.includes(s)); t.buckets.push(...out.map(s => s.bucket)); for (const s of t.seats) history(t, s);
+  }
   // Free lobby seats, and pass on the host role, once someone has been gone too long.
   function tidy(t) {
     if (!anyone(t)) return;
     const n = t.seats.length, host = t.host;
-    if (!t.game) t.seats = t.seats.filter(s => !gone(t, s));
+    if (!t.game) clear(t);
     if (gone(t, host)) t.host = t.seats.find(s => s.ws);
     if (t.seats.length !== n || t.host !== host) lobby(t);
     const waits = t.seats.filter(s => !s.ws).map(s => patience(t, s, graceMs)).filter(ms => ms > 0);
@@ -109,7 +118,7 @@ export function createHost({ botMs = 450, awayMs = 45000, turnMs = 5 * 60000, gr
     if (!anyone(t)) t.wokeAt = Date.now();
     const old = s.ws; s.ws = ws; s.quit = false; ws.table = t; ws.seat = s; t.seen = Date.now();
     if (old) { old.table = old.seat = null; old.close(TAKEN_OVER, 'Opened somewhere else'); }
-    lobby(t); tidy(t); if (t.game) go(t);
+    lobby(t); history(t, s); tidy(t); if (t.game) go(t);
   }
   function leave(ws, code) {
     const t = ws.table, s = ws.seat; if (!t) return;
@@ -125,7 +134,7 @@ export function createHost({ botMs = 450, awayMs = 45000, turnMs = 5 * 60000, gr
       if (ws.table) return SEATED;
       if (tables.size >= maxTables) return 'The host is full. Try again later.';
       let code; do code = Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (tables.has(code));
-      tables.set(code, { code, seats: [], host: null, game: null, seen: Date.now(), wokeAt: 0 });
+      tables.set(code, { code, seats: [], host: null, game: null, seen: Date.now(), wokeAt: 0, chat: [], said: 0, buckets: [] });
       return ON.join(ws, { name: m.name, code });
     },
     join(ws, m) {
@@ -134,7 +143,7 @@ export function createHost({ botMs = 450, awayMs = 45000, turnMs = 5 * 60000, gr
       if (!t) return 'There is no table with that code.';
       if (t.game) return 'That race has already started.';
       if (t.seats.length >= 4) return 'That table is full.';
-      const s = { name: nameOf(m.name), token: randomBytes(16).toString('hex'), ws: null, goneAt: 0, quit: false, idle: false };
+      const s = { name: nameOf(m.name), token: randomBytes(16).toString('hex'), ws: null, goneAt: 0, quit: false, idle: false, bucket: t.buckets.pop() ?? { tokens: 5, at: Date.now() } }; // a used seat keeps its chat limit, so leaving and joining again does not reset it
       t.seats.push(s); t.host ??= s; sit(t, ws, s);
     },
     rejoin(ws, m) {
@@ -146,10 +155,17 @@ export function createHost({ botMs = 450, awayMs = 45000, turnMs = 5 * 60000, gr
     start(ws) {
       const t = ws.table; if (!t || t.host !== ws.seat) return 'Only the host can start.';
       if (t.game && !t.game.over) return 'The race is already on.';
-      if (t.game) t.seats = t.seats.filter(s => !gone(t, s)); // a rematch leaves out anyone who went home
+      if (t.game) clear(t); // a rematch leaves out anyone who went home
       const players = t.seats.map(s => ({ name: s.name })); if (players.length < 2) players.push({ name: BOTS[0], bot: true });
       for (const s of t.seats) s.idle = false;
       t.game = newGame({ players, seed: randomInt(2 ** 31) }); t.key = null; lobby(t); go(t);
+    },
+    chat(ws, m) { // works in the lobby, during a race and after it
+      const t = ws.table, s = ws.seat; if (!t) return;
+      if (!allow(s.bucket, Date.now())) return tell(ws, { t: 'chat', line: { id: 0, note: 'Slow down a little. That was not sent.' } }); // not an err: the page shows those in place of the lobby
+      const text = cleanText(m.text); if (!text) return;
+      const line = { id: ++t.said, name: s.name, text, by: s };
+      remember(t.chat, line); for (const x of t.seats) tell(x.ws, { t: 'chat', line: said(t, line, x) });
     },
     act(ws, m) {
       const t = ws.table, i = t?.seats.indexOf(ws.seat); if (!t?.game) return NO_RACE;

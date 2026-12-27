@@ -18,7 +18,7 @@ The ruin is drawn in 3D with models built in code (`client/ruin3d.js`), using [T
 - **The water** rises from the outer rooms inwards, and starts sooner once someone escapes. Ending your turn in a flooded room costs air.
 - **Getting out:** carry a relic back to the Landing, where you started. You can take up to three, but extra ones make you louder. Run out of air and you lose them and half your pearls.
 
-The "How to play" button in the game has the exact numbers.
+"How to play" and "Rules" in the game have the steps, the exact numbers and every card.
 
 ## Run it on your computer
 
@@ -51,6 +51,7 @@ Good to know:
 - Reloading the page, or losing signal for a moment, puts you back in your seat.
 - If someone drops out of a race, a bot plays for them after a short wait until they come back.
 - If someone takes too long while others wait, a bot finishes that turn.
+- Tap **Chat** to talk with everyone at your table. Lines are kept until the table closes.
 - Opening your seat in a second tab moves it there. The first tab stops.
 - Stopping `npm start` ends every table. Races are not saved yet.
 
@@ -72,6 +73,7 @@ Double-click **Play Hushwater online.bat**. It sets the game up the first time, 
 | `src/bot.js` | How bots choose their moves. They see only what a player in that seat would see. |
 | `client/` | The page: layout, looks, drawings and taps. |
 | `server/host.js` | Serves the page and runs the online tables. |
+| `server/chat.js` | Table chat helpers, from [Ember Isle](https://github.com/jarrodjohnson-gif/emberisle) by Jarrod Johnson. |
 | `test/` | Automatic tests for the rules and the host. |
 | `scripts/sim.js` | Plays many bot races and prints statistics. |
 | `docs/ROADMAP.md` | What might come next. |

@@ -10,6 +10,6 @@ A season is five races against the same bots. The rules are in `src/season.js`; 
 - **Drips** are earned after every race: 2 for racing, 1 for getting out, 1 for winning and up to 2 for trailing. They buy cards, or perks for the next race.
 - **Bots** sort and shop by the same limits.
 
-A season is saved in the browser as `hushwater-season`, and its current race as `hushwater-season-race`. Seasons saved before decks came home can't be continued.
+A season is saved in the browser as `hushwater-season`, and its current race as `hushwater-season-race-2`. Seasons saved before decks came home can't be continued.
 
 Check the balance with `node scripts/seasons.js 3 100`.
