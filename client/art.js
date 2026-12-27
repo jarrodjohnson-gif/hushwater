@@ -21,6 +21,8 @@ export function room(r, wet, busy) {
   const icon = ICON[r.kind]?.(r) ?? '';
   return `<polygon points="${hex(97)}" fill="#5d5357" stroke="#352e33" stroke-width="5"/><path d="M-38-60l12 7M34-64l-9 9M66 14l-12 5M-70-8l10 8M-26 72l10-9M40 58l-12-6" stroke="#0003" stroke-width="5" stroke-linecap="round"/><path d="${lines}" stroke="#352e33" stroke-width="50"/><circle r="56" fill="#352e33"/><path d="${lines}" stroke="${f}" stroke-width="40"/><circle r="51" fill="${f}"/><path d="M-34 18l14 6M20-36l12 8M-12-40l-10 6" stroke="#0002" stroke-width="4" stroke-linecap="round"/>${busy ? `<g transform="translate(0 -20) scale(.9)">${icon}</g>` : icon}${wet ? `<polygon points="${hex(97)}" fill="#1689a0" opacity=".62"/><path d="M-60-30q15-14 30 0t30 0t30 0M-62 34q15-14 30 0t30 0t30 0" stroke="#dffaf6" stroke-width="5" fill="none" opacity=".7"/>` : ''}`;
 }
+/** A rattle on the floor, in the colour of the thief who set it. */
+export const rattle = c => `<g transform="translate(34 30)"><circle r="21" fill="#08262c" stroke="${c}" stroke-width="4"/><g color="${c}">${sign('rattle', 'x="-14" y="-14" width="28" height="28"')}</g></g>`;
 /** Small one-colour signs for cards, badges and the scoreboard, on a 24 by 24 grid. */
 const SIGN = {
   step: '<path d="M7 3h6v9l6 3q2 1 2 4H7Z" fill="currentColor"/><path d="M6 21.5h15" stroke="currentColor" stroke-width="2"/>',
@@ -30,6 +32,7 @@ const SIGN = {
   air: '<circle cx="9" cy="14.5" r="6" stroke="currentColor" stroke-width="2.6" fill="none"/><circle cx="17.5" cy="6.5" r="3.2" fill="currentColor"/>',
   trick: '<path d="M4 20L20 4M13 4h7v7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="8" r="2.5" fill="currentColor"/>',
   deck: '<rect x="4" y="6" width="10" height="14" rx="2" fill="currentColor" opacity=".55"/><rect x="10" y="3" width="10" height="14" rx="2" fill="currentColor"/>',
+  rattle: '<path d="M12 13v9" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="12" cy="9" r="6.5" fill="currentColor"/><path d="M8.5 9h7M12 5.5v7" stroke="#0008" stroke-width="1.6"/><path d="M3 4.500L1.500 9L3 13.500M21 4.500L22.500 9L21 13.500" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
   relic: '<path d="M2.5 9.5L7.5 3h9l5 6.5L12 22Z" fill="currentColor"/><path d="M2.5 9.5h19" stroke="#0006" stroke-width="1.5"/>',
 };
 export const sign = (k, attr = 'class="sign"') => `<svg viewBox="0 0 24 24" aria-hidden="true" ${attr}>${SIGN[k]}</svg>`;

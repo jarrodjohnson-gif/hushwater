@@ -1,9 +1,9 @@
-import { newGame, act, viewFor, passage, ring, price, parse, HOME, RADIUS, MAX_AIR, WATER_START, CATCH, WATER_WARNING, WATER_EVERY, waterIn, sinks } from './src/engine.js';
+import { newGame, act, viewFor, passage, ring, price, parse, HOME, RADIUS, MAX_AIR, WATER_START, CATCH, WATER_WARNING, WATER_EVERY, waterIn, sinks, flooded, trapBlock, trapsLeft, RATTLE_NOISE } from './src/engine.js';
 import * as engine from './src/engine.js';
 import { botAct } from './src/bot.js';
 import { CARDS, cardLines } from './src/cards.js';
 import { seasonRun } from './season.js';
-import { COLORS, hex, room, thief, listener, gem, scene, sign } from './art.js';
+import { rattle, COLORS, hex, room, thief, listener, gem, scene, sign } from './art.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -79,10 +79,11 @@ function draw() {
   if (my && v.pending) b.push('<button class="go" data-spin>Turn room</button><button class="go hot" data-keep>Keep it</button>');
   else if (my) {
     if (v.relics[p.at] && !p.relic) deed.push('<button class="go hot" data-do="take">Take the relic</button>');
-    if (here.kind === 'chest' && !here.used) deed.push(`<button class="go hot" data-do="open"${p.steps ? '' : ' disabled'}>${p.steps ? 'Open the chest' : 'Chest: needs a step'}</button>`);
+    if (here.kind === 'chest' && !here.used) deed.push(`<button class="go hot" data-do="open"${p.steps || flooded(v, p.at) ? '' : ' disabled'}>${flooded(v, p.at) ? 'Open the floating chest: free' : p.steps ? 'Open the chest' : 'Chest: needs a step'}</button>`);
     if (p.at === HOME && p.relic) deed.push('<button class="go hot" data-do="leave">Get out</button>');
+    if (!trapBlock(v, p)) deed.push(`<button class="go rattle" data-do="trap">Set a rattle: 1 step, ${trapsLeft(p)} left</button>`);
     if (p.hand.length > 1) b.push('<button class="go" data-all>Play all</button>');
-    b.push(market, `<button class="go${p.hand.length || reach || deed.length ? '' : ' hot'}" data-do="end">End turn</button>`);
+    b.push(market, `<button class="go${p.hand.length || reach || deed.some(x => x.includes('go hot')) ? '' : ' hot'}" data-do="end">End turn</button>`);
   } else if (v.over) b.push('<button class="go hot" data-results>Results</button>');
   else b.push(market, game && !hurry ? '<button class="go" data-hurry>Skip ahead</button>' : '');
   $('deed').innerHTML = deed.join('');
@@ -133,14 +134,14 @@ function drawRuin(p, my) {
     o += `<polygon transform="${tr(k)}" points="${hex(94)}" fill="${ring(k) >= v.water ? '#1689a0' : DEPTH[ring(k)] ?? '#0c363e'}" stroke="#1b6670" stroke-width="3"/>`;
   }
   const busy = k => v.players.some(t => t.status === 'in' && t.at === k), wet = k => ring(k) >= v.water;
-  for (const [k, r] of Object.entries(v.rooms)) o += `<g transform="${tr(k)}">${room(r, wet(k), busy(k))}</g>`;
+  for (const [k, r] of Object.entries(v.rooms)) o += `<g transform="${tr(k)}">${room(r, wet(k), busy(k))}${r.trap === undefined ? '' : `<g><title>${esc(v.players[r.trap].name)}'s rattle</title>${rattle(COLORS[r.trap])}</g>`}</g>`;
   if (v.pending) { const opts = v.pending.options; turned %= opts.length; o += `<g transform="${tr(v.pending.at)}"${my && !tiny ? ' class="can" data-spin' : ''}>${room({ ...v.pending, doors: opts[my ? turned : 0] })}<polygon class="spot" points="${hex(92)}" fill="none" stroke="#ff7fc4" stroke-width="10"/></g>`; }
   for (const r of Object.values(v.relics)) o += `<g transform="${tr(r.at)}">${v.rooms[r.at] ? '' : '<circle r="56" fill="#ff7fc4" opacity=".2"/>'}<g transform="translate(0 ${busy(r.at) ? -30 : -8})">${gem(r.value)}${r.under?.length ? `<text x="34" y="-14" font-family="Rakkas,serif" font-size="30" fill="#fff" stroke="#3b0d28" stroke-width="6" paint-order="stroke">+${r.under.length}</text>` : ''}</g></g>`;
   let marks = '', reach = 0;
   if (my && !v.pending) for (let d = 0; d < 6; d++) {
     const w = passage(v, p.at, d, p.slip); if (!w || w.cost > p.steps) continue;
     reach++;
-    const why = `${w.fresh ? 'Open a new room' : 'Move'}${w.wall ? ' through the wall' : ''}, ${many(w.cost, 'step')}${w.noise ? `, ${w.noise} noise` : ''}`;
+    const why = `${w.fresh ? 'Open a new room' : 'Move'}${w.wall ? ' through the wall' : ''}, ${many(w.cost, 'step')}${w.noise ? `, ${w.noise} noise` : ''}${(v.rooms[w.to]?.trap ?? v.me) !== v.me ? `, sets off a rattle for ${RATTLE_NOISE} noise` : ''}`;
     o += `<g class="can"${tiny ? '' : ` data-dir="${d}" role="button" tabindex="0" aria-label="${why}"`} transform="${tr(w.to)}"><title>${why}</title><polygon points="${hex(94)}" fill="#0000"/><polygon class="spot" points="${hex(86)}" fill="none" stroke="${w.wall ? '#ffb199' : '#fff'}" stroke-width="8"${w.wall ? ' stroke-dasharray="18 14"' : ''}/></g>`;
     if (!tiny) marks += `<g transform="${tr(w.to)} translate(0 -62) scale(${Math.max(1, .42 * u).toFixed(2)})"><rect x="${w.noise ? -46 : -23}" y="-21" width="${w.noise ? 92 : 46}" height="42" rx="12" fill="#08262c" stroke="#e2d3bd" stroke-width="2"/><text x="${w.noise ? -24 : 0}" text-anchor="middle" y="11" font-family="Rakkas,Georgia,serif" font-size="34" fill="#fff">${w.cost}</text>${w.noise ? `<g color="#ff9ad0">${sign('noise', 'x="-9" y="-12" width="24" height="24"')}</g><text x="29" text-anchor="middle" y="11" font-family="Rakkas,Georgia,serif" font-size="34" fill="#ff9ad0">${w.noise}</text>` : ''}</g>`;
   }
@@ -187,6 +188,8 @@ function line(e) {
     case 'lost': return `${who} ran out of air`;
     case 'escaped': return `${who} got out!${e.place === 1 && v.round < sinks(v) ? ` The water starts rising in ${many(waterIn(v), 'round')}.` : ''}`;
     case 'hunt': return `The Listener is hunting ${you ? 'you' : who}`;
+    case 'trap': return `${who} set a rattle`;
+    case 'sprung': return `${who} walked into ${e.by === v.me ? 'your' : `${v.players[e.by].name}'s`} rattle: ${e.n} noise`;
     case 'cavein': return 'Part of the ruin has caved in';
     case 'dare': return `${who} met a dare: ${CARDS[e.card]?.name ?? 'a card'}`;
     case 'grab': return `${who} grabbed ${CARDS[e.card]?.name ?? 'a card'} and used it at once`;
@@ -197,8 +200,8 @@ function line(e) {
   }
 }
 const BIG = ['hurt', 'lost', 'relic', 'escaped', 'wake', 'water'];
-const DONE = ['play', 'buy', 'move', 'found', 'pearls', 'chest', 'chimes', 'spring', 'relic', 'dare', 'grab'];
-const loud = e => BIG.includes(e.type) || (e.type === 'hunt' && e.seat === v.me);
+const DONE = ['play', 'buy', 'move', 'found', 'pearls', 'chest', 'chimes', 'spring', 'relic', 'dare', 'grab', 'trap'];
+const loud = e => BIG.includes(e.type) || (e.type === 'hunt' && e.seat === v.me) || (e.type === 'sprung' && (e.seat === v.me || e.by === v.me));
 function drawNews(p, my) {
   // Runs of the same thing become one line: "Mags played Wade x2, Loose Change".
   const all = [];
@@ -214,7 +217,7 @@ function drawNews(p, my) {
   const mark = all.findLastIndex(e => e.seat === v.me && DONE.includes(e.type)), since = all.slice(mark + 1);
   let pick = since.length ? since.filter((e, i) => loud(e) || i >= since.length - 2).slice(-3) : all.slice(-1);
   const tip = warn || (my && v.pending ? `You found ${KIND[v.pending.kind] ?? 'a room'}. Which way should it face?`
-    : my && ring(p.at) >= v.water && !p.swim ? 'You are standing in the water. Get out before your turn ends.' : '');
+    : my && ring(p.at) >= v.water && !p.swim ? 'You are in the water. The Listener can\'t hear you here, but end your turn and you lose air.' : '');
   if (tip) pick = pick.filter(loud).slice(-1);
   const rows = pick.map(e => `<p class="${loud(e) ? 'loud' : ''}">${esc(line(e))}</p>`);
   if (tip) rows.push(`<p class="tip">${esc(tip)}</p>`);

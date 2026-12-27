@@ -168,3 +168,29 @@ test('a late first escape does not hold the water back', async () => {
   const s = two(4); s.round = WATER_START - 1; s.players[0].relic = { value: 13 };
   assert.equal(sinks(act(s, 0, { type: 'leave' }).state), WATER_START);
 });
+
+const inRoom = (s, seat, k, kind = 'plain') => { s.rooms[k] = { doors: [0, 1, 2, 3, 4, 5], kind }; s.players[seat].at = k; };
+test('a rattle costs a step, spares its owner, and goes off once for a rival', () => {
+  let s = two(4); inRoom(s, 0, '1,0'); s.players[0].steps = 3; s.players[1].at = '0,0';
+  s = act(s, 0, { type: 'trap' }).state; assert.equal(s.rooms['1,0'].trap, 0); assert.equal(s.players[0].steps, 2); assert.equal(s.players[0].traps, 1);
+  assert.match(act(s, 0, { type: 'trap' }).error, /already/);
+  s = act(s, 0, { type: 'move', dir: 3 }).state; s = act(s, 0, { type: 'move', dir: 0 }).state; assert.equal(s.players[0].noise, 0); assert.equal(s.rooms['1,0'].trap, 0);
+  s.turn = 1; s.players[1].steps = 1; s.players[1].quiet = 0;
+  s = act(s, 1, { type: 'move', dir: 0 }).state; assert.equal(s.players[1].noise, 3); assert.equal(s.rooms['1,0'].trap, undefined);
+});
+test('no rattles on the Landing, in water, without a step, or past the second', () => {
+  const s = two(4), p = s.players[0]; p.steps = 5; assert.match(act(s, 0, { type: 'trap' }).error, /Landing/);
+  inRoom(s, 0, '2,0'); s.water = 2; assert.match(act(s, 0, { type: 'trap' }).error, /Water/);
+  s.water = 6; p.steps = 0; assert.match(act(s, 0, { type: 'trap' }).error, /step/);
+  p.steps = 5; p.traps = 0; assert.match(act(s, 0, { type: 'trap' }).error, /no rattles/);
+});
+test('water hides a thief from the Listener, floats chests, stills chimes and washes rattles away', () => {
+  let s = two(4); s.water = 2; s.round = 5; inRoom(s, 0, '2,0', 'chest'); inRoom(s, 1, '-1,0'); s.rooms['1,0'] = { doors: [0, 3], kind: 'chimes' };
+  s.players[0].noise = 7; s.players[1].noise = 1; s.players[0].steps = 0; s.listener = '1,0'; const had = s.players[0].pearls;
+  s = act(s, 0, { type: 'open' }).state; assert.equal(s.players[0].noise, 7); assert.ok(s.players[0].pearls >= had + 4);
+  s = act(s, 0, { type: 'end' }).state; s = act(s, 1, { type: 'end' }).state; assert.equal(s.hunt, 1); assert.equal(s.players[0].noise, 7);
+  let t = two(4); t.water = 1; inRoom(t, 0, '1,0'); t.rooms['2,0'] = { doors: [0, 3], kind: 'chimes' }; t.players[0].steps = 1;
+  t = act(t, 0, { type: 'move', dir: 0 }).state; assert.equal(t.players[0].noise, 0);
+  let u = two(4); u.round = 11; u.water = 3; u.rooms['2,0'] = { doors: [0, 3], kind: 'plain', trap: 0 }; u.rooms['1,0'] = { doors: [0, 3], kind: 'plain', trap: 0 };
+  u = act(act(u, 0, { type: 'end' }).state, 1, { type: 'end' }).state; assert.equal(u.water, 2); assert.equal(u.rooms['2,0'].trap, undefined); assert.equal(u.rooms['1,0'].trap, 0);
+});
