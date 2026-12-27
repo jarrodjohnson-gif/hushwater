@@ -376,7 +376,55 @@ $('loud').oninput = e => { sound.volume = e.target.value / 100; store.set('hushw
 $('loud').onchange = () => sound.play('pearls');
 $('bright').oninput = e => { light = +e.target.value; store.set('hushwater-light', light); if (deep) deep.light = light / 100; };
 $('look').onclick = () => { flat = !flat; store.set('hushwater-flat', flat || null); fresh = true; $('rest').close(); draw(); zoomLabel(); };
-$('pause').onclick = () => { $('restnote').textContent = game ? (game.over ? 'This race is over.' : 'If you leave, you can continue this race from the menu.') : 'If you leave, a bot takes your place at this table.'; $('rest').showModal(); };
+$('pause').onclick = () => { $('restnote').textContent = game ? (game.over ? 'This race is over.' : 'If you leave, you can continue this race from the menu.') : 'Save and stop keeps your seat. Leave the race and a bot takes your place.'; $('savestop').hidden = !!game; $('rest').showModal(); };
+$('savestop').onclick = () => {
+  $('rest').close();
+  if (table?.host) {
+    $('holdnote').textContent = 'Save and stop for everyone, or just leave your own seat.';
+    $('holdacts').innerHTML = '<button class="go hot" id="saveall">Save and stop for everyone</button><button class="go" id="saveme">Just me</button>';
+    $('hold').showModal();
+    $('saveall').onclick = () => { $('hold').close(); tellHost({ t: 'save', how: 'all' }); };
+    $('saveme').onclick = () => { $('hold').close(); tellHost({ t: 'save', how: 'me' }); };
+  } else tellHost({ t: 'save', how: 'me' });
+};
+function showSaved(d) {
+  const when = new Date(d.until), months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const day = `${when.getDate()} ${months[when.getMonth()]} ${when.getFullYear()}`;
+  $('savednote').textContent = `This race is saved until ${day}. Table code ${d.code}.`;
+  $('saved').dataset.code = d.code; $('saved').showModal();
+}
+$('copycode').onclick = async () => { try { await navigator.clipboard.writeText($('saved').dataset.code || ''); $('copycode').textContent = 'Copied'; } catch { $('copycode').textContent = $('saved').dataset.code; } };
+let pendingHold = null;
+function showHold(d) {
+  if ($('saved').open) return;
+  if ($('choice').open) { pendingHold = d; return; }
+  if (!v) { if (d.host) openLetBack(d.away, d.open); return; }
+  if (!d.missing.length) { if ($('hold').open) $('hold').close(); return; }
+  $('holdnote').textContent = d.missing.length ? `Still waiting for ${d.missing.join(', ')}.` : 'Everyone is here.';
+  $('holdacts').innerHTML = `${d.host && d.away.length ? '<button class="go" id="letaway">Let someone back in</button>' : ''}${d.missing.length ? '<button class="go hot" id="playon">Play on without them</button>' : ''}`;
+  if (!$('hold').open) $('hold').showModal();
+  if ($('playon')) $('playon').onclick = () => { tellHost({ t: 'playon' }); $('hold').close(); };
+  if ($('letaway')) $('letaway').onclick = () => openLetBack(d.away, d.open);
+}
+function openLetBack(away, open) {
+  $('awaylist').innerHTML = away.map(n => `<button class="go" data-away="${esc(n)}">${esc(n)}</button>`).join('') + (open || []).map(n => `<button class="plain" data-cancel="${esc(n)}">Cancel ${esc(n)}</button>`).join('');
+  $('letback').showModal();
+}
+$('letback').onclick = e => {
+  const away = e.target.closest('[data-away]'), cancel = e.target.closest('[data-cancel]');
+  if (away && confirm(`Let ${away.dataset.away} pick a new save code?`)) tellHost({ t: 'letback', name: away.dataset.away });
+  if (cancel) tellHost({ t: 'cancelback', name: cancel.dataset.cancel });
+};
+function showChoice(name) {
+  if ($('hold').open) $('hold').close();
+  $('choicetitle').textContent = `${name} saved and left`;
+  $('waitthem').textContent = `Wait for ${name}`;
+  $('playwithout').textContent = `Play on without ${name}`;
+  $('choice').showModal();
+}
+$('waitthem').onclick = () => { tellHost({ t: 'wait' }); $('choice').close(); if (pendingHold) { const d = pendingHold; pendingHold = null; showHold(d); } };
+$('playwithout').onclick = () => { tellHost({ t: 'playon' }); $('choice').close(); pendingHold = null; };
+function clearWait() { pendingHold = null; for (const id of ['hold', 'choice']) if ($(id).open) $(id).close(); }
 // A dialog tapped outside its edges closes, except the one that says you moved.
 for (const id of ['help', 'rest']) $(id).addEventListener('click', e => { if (e.target === $(id)) $(id).close(); });
 $('moved').addEventListener('cancel', e => e.preventDefault());
@@ -399,11 +447,16 @@ function connect(hello) {
     if (d.t === 'chat') chat.add(d.line);
     if (d.t === 'lobby') { table = d; keepSeat({ code: d.code, token: d.token }); if (!v) lobby(); else if ($('end').open) finish(); }
     if (d.t === 'view') { const fresh = !v || (v.over && !d.view.over); v = d.view; warn = ''; due = d.left > 0 ? Date.now() + d.left : 0; if (fresh) enter(); draw(); }
+    if (d.t === 'saved') { keepSeat(null); showSaved(d); }
+    if (d.t === 'hold') showHold(d);
+    if (d.t === 'choice') showChoice(d.name);
+    if (d.t === 'resume') clearWait();
+    if (d.t === 'note') { if (v) { warn = d.msg; draw(); } else lobbyNote(d.msg); }
   };
   sock.onclose = e => {
     if (ws !== sock) return;
     if (e.code === 4001) { ws = null; if (!$('moved').open) $('moved').showModal(); return; } // another tab has this seat now
-    if (!seat) { ws = null; if (e.code === 1000) return; return lobbyNote('The table could not be reached. Try again.'); }
+    if (!seat || $('saved').open) { ws = null; if (e.code === 1000 || $('saved').open) return; return lobbyNote('The table could not be reached. Try again.'); }
     if (v) { warn = 'Connection lost. Trying again.'; draw(); } else lobbyNote('Connection lost. Trying again.');
     setTimeout(() => ws === sock && connect({ t: 'rejoin', ...seat }), 1500);
   };
@@ -428,8 +481,10 @@ offerResume();
 if (ONLINE) {
   $('online').hidden = false; $('nick').value = store.get('hushwater-name') ?? '';
   const name = () => { const n = $('nick').value.trim() || 'Thief'; store.set('hushwater-name', n); return n; };
-  $('host').onclick = () => connect({ t: 'host', name: name() });
-  const join = () => { const code = $('code').value.trim().toUpperCase(); if (code.length < 4) { lobbyNote('Type the 4-letter table code first.'); return $('code').focus(); } connect({ t: 'join', code, name: name() }); };
+  const saveCode = () => $('save').value.trim();
+  const ready = () => { if (!/^\d{4}$/.test(saveCode())) { lobbyNote('Pick 4 digits to get back into your race. Don\'t use your bank or phone PIN.'); $('save').focus(); return false; } return true; };
+  $('host').onclick = () => { if (ready()) connect({ t: 'host', name: name(), save: saveCode() }); };
+  const join = () => { const code = $('code').value.trim().toUpperCase(); if (code.length < 4) { lobbyNote('Type the 4-letter table code first.'); return $('code').focus(); } if (ready()) connect({ t: 'join', code, name: name(), save: saveCode() }); };
   $('online').onsubmit = e => { e.preventDefault(); join(); };
   if (seat) connect({ t: 'rejoin', ...seat });
 }

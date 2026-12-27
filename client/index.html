@@ -18,6 +18,8 @@
     <form id="online" hidden>
       <h2>Race friends</h2>
       <div class="row"><label for="nick">Your name</label><input id="nick" maxlength="14" autocomplete="nickname"></div>
+      <div class="row"><label for="save">Save code</label><input id="save" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="savehint"></div>
+      <p id="savehint" class="hint">Pick 4 digits to get back into your race. Don't use your bank or phone PIN.</p>
       <div class="row"><button type="button" id="host" class="go">Open a table</button><input id="code" aria-label="Table code" placeholder="Code" maxlength="4" autocapitalize="characters" autocomplete="off"><button class="go" id="join">Join</button></div>
     </form>
     <div id="lobby" role="status" hidden></div>
@@ -37,7 +39,11 @@
 <section id="chat" aria-labelledby="chattitle" hidden></section>
 <dialog id="rest"><h2>Taking a breath</h2><p id="restnote"></p>
   <div class="dials"><label for="loud">Sound</label><input id="loud" type="range" min="0" max="100" step="5"><label for="bright">Brightness</label><input id="bright" type="range" min="60" max="300" step="10"></div>
-  <div class="stack"><button class="go hot" data-close>Keep playing</button><button class="go" id="look"></button><button class="go" data-help="how">How to play</button><button class="go" data-help="rules">Rules and cards</button><button class="go" data-menu>Leave the race</button></div></dialog>
+  <div class="stack"><button class="go hot" data-close>Keep playing</button><button class="go" id="look"></button><button class="go" data-help="how">How to play</button><button class="go" data-help="rules">Rules and cards</button><button class="go" id="savestop" hidden>Save and stop</button><button class="go" data-menu>Leave the race</button></div></dialog>
+<dialog id="saved"><h2>Race saved</h2><p id="savednote"></p><p>Come back with the table code, your name and your save code.</p><div class="stack"><button class="go hot" id="copycode">Copy the table code</button><button class="go" data-menu>Back to the menu</button></div></dialog>
+<dialog id="hold"><h2>Waiting for the others</h2><p id="holdnote"></p><div class="stack" id="holdacts"></div></dialog>
+<dialog id="choice"><h2 id="choicetitle">Someone saved and left</h2><div class="stack"><button class="go hot" id="waitthem">Wait for them</button><button class="go" id="playwithout">Play on without them</button></div></dialog>
+<dialog id="letback"><h2>Let someone back in</h2><div class="stack" id="awaylist"></div><button class="go" data-close>Close</button></dialog>
 <dialog id="moved"><h2>Playing elsewhere</h2><p>This seat is now open in another tab, so this one has stopped.</p><button class="go" data-back>Play here instead</button></dialog>
 <dialog id="end"></dialog>
 <script type="module" src="./main.js"></script>

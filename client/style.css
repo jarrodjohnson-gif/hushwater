@@ -25,7 +25,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 .pitch h1{font-size:clamp(58px,17vw,92px);color:var(--stone);letter-spacing:-.01em}
 .pitch>p{font-size:20px;line-height:1.3;max-width:34ch}
 #solo>span{flex-basis:100%;color:var(--dim)}#solo .go{padding:0 20px}
-#online{display:grid;gap:12px;border-top:2px solid var(--water);padding-top:18px;width:100%}#online h2{font-size:30px;color:var(--stone)}
+#online{display:grid;gap:12px;border-top:2px solid var(--water);padding-top:18px;width:100%}#online h2{font-size:30px;color:var(--stone)}#online .hint{color:var(--dim);font-size:15px;max-width:36ch}#save{width:92px}
 input{background:#fff;color:var(--ink);border:0;border-radius:10px;min-height:44px;padding:0 12px;width:200px}#code{width:92px;text-transform:uppercase}#code::placeholder{text-transform:none;color:#5d6668}
 #lobby{width:100%;display:grid;gap:10px}#lobby>strong{font:400 72px/.9 Rakkas,Georgia,serif;color:var(--relic);letter-spacing:.08em}#lobby p,#lobby>span{color:var(--dim)}#lobby .note{color:var(--foam);font-weight:700;border-left:5px solid var(--relic);padding-left:12px}
 #lobby ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;font-size:19px}

@@ -104,8 +104,11 @@ const rules = () => [
   ])],
   ['Playing with friends', list('ul', [
     'One of you opens a table and shares the 4-letter code. Up to four can play, and nobody new can join once the race starts. If you start alone, you race a bot.',
-    'Tap Chat to talk, before and during the race. Only people at your table can see it, and it is gone when the table closes.',
-    'If someone loses their connection, the race waits up to 45 seconds, then a bot plays for them until they come back.',
+    'Pick 4 digits to get back into your race. Don\'t use your bank or phone PIN. The page remembers your name, never the save code.',
+    'Join with the table code, your name and your save code to take your old seat, even on a new link or another day.',
+    'Tap Chat to talk, before and during the race. Only people at your table can see it. Chat is kept with the saved race.',
+    'Save and stop keeps the race. Come back with the table code, your name and your save code. The host can save for everyone, or just leave their own seat.',
+    'If someone loses their connection while the others play, the race waits up to 45 seconds, then a bot plays for them until they come back.',
     'If someone picks Leave the race, a bot takes their place for good.',
     'Take too long while others wait and a bot finishes your turn. You are back in on your next one.',
   ])],
