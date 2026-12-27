@@ -27,7 +27,7 @@ async function open(t, options) {
       if (d.t === 'view') { me.v = d.view; me.left = d.left; if (me.auto && !me.v.over && me.v.turn === me.v.me) me.send({ t: 'act', action: botAct(me.v) }); }
     });
     await once(me.ws, 'open');
-    if (hello) { me.send(hello); await until(() => me.lobby || me.err, 'an answer to ' + hello.t); }
+    if (hello) { me.send(hello.save || hello.t === 'rejoin' ? hello : { save: '1357', ...hello }); await until(() => me.lobby || me.err, 'an answer to ' + hello.t); }
     return me;
   }
   const back = who => person({ t: 'rejoin', code: who.lobby.code, token: who.lobby.token });

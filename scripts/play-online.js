@@ -2,7 +2,9 @@
 // Windows: double-click "Play Hushwater online.bat". Anywhere else: node scripts/play-online.js
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { createHost } from '../server/host.js';
+import { fileURLToPath } from 'node:url';
+import { createHost, watchReset } from '../server/host.js';
+import { dataDir } from '../server/save.js';
 
 const win = process.platform === 'win32', say = (...a) => console.log(...a);
 if (+process.versions.node.split('.')[0] < 20) { say(`Hushwater needs Node.js 20 or newer. This is ${process.version}. Get the LTS version from https://nodejs.org`); process.exit(1); }
@@ -17,7 +19,8 @@ if (!tunnel && win) {
 }
 if (!tunnel) { say('\nCould not find cloudflared. If it was just installed, close this window and start again. Otherwise see https://developers.cloudflare.com/cloudflare-one/'); process.exit(1); }
 
-const host = createHost();
+const host = createHost({ saveDir: dataDir(fileURLToPath(new URL('..', import.meta.url))) });
+watchReset(host);
 host.server.on('error', e => { say(e); process.exit(1); }); host.wss.on('error', () => {});
 host.server.listen(0, '127.0.0.1', () => { // port 0: any free one, so nothing can clash
   const port = host.server.address().port;

@@ -53,7 +53,8 @@ Good to know:
 - If someone takes too long while others wait, a bot finishes that turn.
 - Tap **Chat** to talk with everyone at your table. Lines are kept until the table closes.
 - Opening your seat in a second tab moves it there. The first tab stops.
-- Stopping `npm start` ends every table. Races are not saved yet.
+- Stopping `npm start` keeps open tables. Start it again and the same table codes still work.
+- Come back with the table code, your name and your 4-digit save code. If nobody is left and the host forgot their save code, type `reset` then the table code and the name in the host window.
 
 
 ### On Windows, the short way
@@ -62,7 +63,7 @@ Double-click **Play Hushwater online.bat**. It sets the game up the first time, 
 
 ### Keep it online with Render
 
-`render.yaml` tells [Render](https://render.com) how to run the online version. Sign in there with GitHub, choose New, then Blueprint, and pick this repository. On the free plan the game sleeps after 15 quiet minutes, takes about a minute to wake, and forgets open tables when it sleeps.
+`render.yaml` tells [Render](https://render.com) how to run the online version. Sign in there with GitHub, choose New, then Blueprint, and pick this repository. On the free plan the game sleeps after 15 quiet minutes and takes about a minute to wake. Saved tables come back from disk when it wakes, if the save folder is still there.
 
 ## What is in this folder
 
@@ -73,6 +74,7 @@ Double-click **Play Hushwater online.bat**. It sets the game up the first time, 
 | `src/bot.js` | How bots choose their moves. They see only what a player in that seat would see. |
 | `client/` | The page: layout, looks, drawings and taps. |
 | `server/host.js` | Serves the page and runs the online tables. |
+| `server/save.js` | Keeps each online table in a file, so a race can last for days. |
 | `server/chat.js` | Table chat helpers, from [Ember Isle](https://github.com/jarrodjohnson-gif/emberisle) by Jarrod Johnson. |
 | `test/` | Automatic tests for the rules and the host. |
 | `scripts/sim.js` | Plays many bot races and prints statistics. |
@@ -91,7 +93,7 @@ People and AI agents both start with [AGENTS.md](AGENTS.md): how to pick a job, 
 ## Not built yet
 
 - Seasons for online tables: seasons are only for races against bots so far.
-- Saved online tables: restarting the host ends them. A race against bots is remembered by your browser.
+- Saved online tables now last across a restart. A race against bots is remembered by your browser.
 - Accounts, friend lists, rankings and matchmaking: you join by code only.
 - Permanent hosting: it runs while your computer does.
 - Balance proven by real players: so far it has been tuned with bots.

@@ -18,7 +18,7 @@ async function open(t, options) {
   const person = async hello => {
     const me = { got: [], ws: new WebSocket(`ws://127.0.0.1:${h.server.address().port}/ws`) }; me.ws.on('message', m => me.got.push(JSON.parse(m)));
     me.send = m => me.ws.send(JSON.stringify(m)); me.next = async k => { for (let i = 0; i < 300; i++) { const j = me.got.findIndex(m => m.t === k); if (j >= 0) return me.got.splice(j, 1)[0]; await new Promise(r => setTimeout(r, 10)); } assert.fail('no ' + k); };
-    await once(me.ws, 'open'); if (hello) me.send(hello); return me;
+    await once(me.ws, 'open'); if (hello) me.send(hello.save || hello.t === 'rejoin' ? hello : { save: '1357', ...hello }); return me;
   };
   return { h, person };
 }
