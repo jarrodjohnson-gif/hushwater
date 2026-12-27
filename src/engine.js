@@ -45,21 +45,25 @@ function ownDeck(p) {
 }
 const extra = (p, k) => { const n = p.perks?.[k] ?? 0; if (!Number.isInteger(n) || n < 0 || n > 3) throw new Error('That is not a perk'); return n; };
 
-export function newGame({ players, seed = 1 }) {
+/** How many rings of rooms this ruin has around the Landing. Later races of a season go deeper. */
+export const sizeOf = s => s.size ?? RADIUS;
+export function newGame({ players, seed = 1, size = RADIUS, alert = 1 }) {
+  if (!Number.isInteger(size) || size < RADIUS || size > 8) throw new Error('That is not a size for a ruin');
   if (players.length < 2 || players.length > 4) throw new Error('Hushwater needs 2 to 4 thieves');
   const s = {
-    rng: seed | 0, round: 1, turn: 0, over: false, water: RADIUS + 1, alert: 1, out: 0,
+    rng: seed | 0, round: 1, turn: 0, over: false, size, water: size + 1, alert, out: 0,
     rooms: { [HOME]: { doors: [0, 1, 2, 3, 4, 5], kind: 'landing' } },
     relics: {}, listener: null, pending: null, log: [], seq: 0,
     stack: [], deck: [], row: [], players: [],
   };
-  for (const [kind, k] of Object.entries(ROOMS)) for (let i = 0; i < k; i++) s.stack.push({ kind, shape: int(s, SHAPES.length) });
+  const more = (size * (size + 1)) / (RADIUS * (RADIUS + 1)); // enough rooms for a bigger ruin
+  for (const [kind, k] of Object.entries(ROOMS)) for (let i = 0; i < Math.ceil(k * more); i++) s.stack.push({ kind, shape: int(s, SHAPES.length) });
   shuffle(s, s.stack);
   for (const c of MARKET) for (let i = 0; i < c.copies; i++) s.deck.push(c.id);
   shuffle(s, s.deck);
   s.row = s.deck.splice(0, 5);
   // Relics: one more than there are thieves, spread evenly around the rim so no two sit close.
-  const rim = ringPath(RADIUS), spin = rnd(s), many = players.length + 1;
+  const rim = ringPath(size), spin = rnd(s), many = players.length + 1;
   for (let i = 0; i < many; i++) {
     const k = rim[Math.floor(((spin + i / many) % 1) * rim.length)];
     s.relics[k] = { value: 13 + (i % 3) * 2, at: k };
@@ -67,8 +71,8 @@ export function newGame({ players, seed = 1 }) {
   s.players = players.map((p, seat) => {
     const deck = ownDeck(p);
     shuffle(s, deck);
-    return {
-      seat, name: p.name, bot: !!p.bot, at: HOME, air: MAX_AIR, noise: 0, quiet: extra(p, 'quiet'), pearls: PURSE[players.length][seat] + extra(p, 'pearls'), relic: null, status: 'in',
+    return { // old: points already on the cards brought in
+      seat, name: p.name, bot: !!p.bot, old: deck.reduce((t, id) => t + CARDS[id].glory, 0), at: HOME, air: MAX_AIR, noise: 0, quiet: extra(p, 'quiet'), pearls: PURSE[players.length][seat] + extra(p, 'pearls'), relic: null, status: 'in',
       deck, hand: deck.splice(0, HAND + extra(p, 'cards')), discard: [], played: [], stays: [], steps: extra(p, 'steps'), moved: 0, slip: 0, swim: 0, next: 0, crew: 0, dared: 0, traps: TRAPS, springs: [], score: null, place: null,
     };
   });
@@ -162,12 +166,12 @@ function useCard(s, p, id) {
 /** Is there a way through side d without squeezing? */
 function passable(s, a, d) {
   const b = step(a, d), there = s.rooms[b];
-  return ring(b) <= RADIUS && s.rooms[a].doors.includes(d) && (!there || there.doors.includes((d + 3) % 6));
+  return ring(b) <= sizeOf(s) && s.rooms[a].doors.includes(d) && (!there || there.doors.includes((d + 3) % 6));
 }
 /** Cost of going from a to its neighbour through side d. walls=true when you must squeeze through. */
 export function passage(s, a, d, slip) {
   const b = step(a, d);
-  if (ring(b) > RADIUS) return null;
+  if (ring(b) > sizeOf(s)) return null;
   const there = s.rooms[b], door = passable(s, a, d);
   const wall = !door && !slip;
   return { to: b, wall, cost: (wall ? 2 : 1) + (there ? 0 : 1), noise: (wall ? 2 : 0) + (there ? 0 : 1), fresh: !there };
@@ -375,7 +379,7 @@ export function scoreOf(p) {
   const b = {
     relic: out && p.relic ? p.relic.value : 0,
     pearls: out ? p.pearls : Math.floor(p.pearls / 2),
-    cards: all.reduce((t, id) => t + CARDS[id].glory, 0),
+    cards: Math.max(0, all.reduce((t, id) => t + CARDS[id].glory, 0) - (p.old ?? 0)), // only what you picked up in this race
     race: out ? RACE[p.place - 1] : 0,
   };
   return { ...b, total: b.relic + b.pearls + b.cards + b.race };
